@@ -1,63 +1,79 @@
-from dronekit import connect
 import sys
+import math
+from random import uniform
 
-try:
-    from PySide6.QtWidgets import *
-    from PySide6.QtGui import *
-    from PySide6.QtCore import *
-except:
-    from PySide2.QtWidgets import *
-    from PySide2.QtGui import *
-    from PySide2.QtCore import *
+from PySide6.QtWidgets import *
+from PySide6.QtGui import *
+from PySide6.QtCore import *
 
 from QPrimaryFlightDisplay import QPrimaryFlightDisplay
 
-# Create a Qt application
 app = QApplication(sys.argv)
-
-# Create PFD widget as standalone a window
-# Actually, it is designed to be a widget in a QMainWindow
 pfd = QPrimaryFlightDisplay()
-
-# Set UI scale of the display
-# This is necessary to make the display look good on different screen sizes
-# For different DPI settings it is necessary to change the scale
 pfd.zoom = 1
 
-# Connect to the Vehicle
-vehicle = connect("udp:127.0.0.1:14551", wait_ready=True)
+# 模拟参数（缓慢变化）
+time_step = 0      # 用于生成平滑变化的全局时间变量
+roll_angle = 0
+pitch_angle = 0
+heading_angle = 0
+airspeed_val = 10
+alt_val = 0
+vspeed_val = 0
+battery_level = 50
 
-# Create a callback to run regularly while the vehicle is connected
-# It is used to update the display of the vehicle state
-# Redrawing the display is fast enough to be done in real time
+# 移除真实连接，改为模拟数据生成
+# vehicle = connect("udp:127.0.0.1:14551", wait_ready=True)
 
 
 def update():
-    # Update the display of the vehicle state
-    pfd.roll = vehicle.attitude.roll
-    pfd.pitch = vehicle.attitude.pitch
-    pfd.heading = vehicle.heading
-    pfd.airspeed = vehicle.airspeed
-    pfd.alt = vehicle.location.global_relative_frame.alt
-    pfd.vspeed = -vehicle.velocity[-1]
+    global time_step, roll_angle, pitch_angle, heading_angle, airspeed_val, alt_val, vspeed_val, battery_level
+
+    # 生成平滑变化的模拟数据（使用正弦函数和随机偏移）
+    time_step += 0.01 # 缓慢变化的时间步长
+
+    # 1. 生成缓慢波动的roll/pitch/heading（使用低频正弦）
+    # roll: ±30度，周期0.4秒（与pitch 0.5秒、heading 0.6秒互质）
+    roll_angle = math.sin(time_step * 0.4) * 0.1                
+    
+    # pitch: ±20度，周期0.5秒（与roll 0.4秒、heading 0.6秒互质）
+    pitch_angle = math.sin(time_step * 0.5) * 0.1
+                
+    # heading: -90~+90度，周期0.6秒（与roll 0.4秒、pitch 0.5秒互质）
+    heading_angle = math.sin(time_step * 0.6) * 0.1 
+
+    # 2. 生成缓慢变化的airspeed（10-20 m/s）
+    airspeed_val += (uniform(-0.1, 0.1) + 0.05) # 趋势缓慢增加
+    airspeed_val = max(10, min(20, airspeed_val))
+
+    # 3. 生成缓慢变化的altitude（0-100m）
+    alt_val += (uniform(-0.05, 0.05) + 0.02) # 趋势缓慢上升
+    alt_val = max(0, min(100, alt_val))
+
+    # 4. 生成vspeed（-2到+2 m/s）
+    vspeed_val = math.sin(time_step * 0.8) * 2
+
+    # 5. 电池电量（20-100%）
+    battery_level = (math.sin(time_step * 0.2) * 20 + 60) # 60%为中心波动
+
+    # 更新PFD显示
+    pfd.roll = roll_angle
+    pfd.pitch = pitch_angle
+    pfd.heading = heading_angle
+    pfd.airspeed = airspeed_val
+    pfd.alt = alt_val
+    pfd.vspeed = vspeed_val
     pfd.skipskid = 0
-    pfd.arm = vehicle.armed
-    if pfd.battery != None:
-        pfd.battery = vehicle.battery.level
-    else:
-        pfd.battery = 0
-    # Redraw the display
+    pfd.arm = True # 模拟已连接状态
+    pfd.battery = battery_level
+
     pfd.update()
 
 
-# Create a timer to update the display of the vehicle state
 timer = QTimer()
-# Connect the timer to the callback function
 timer.timeout.connect(update)
-# Start the timer
 timer.start(1000 / 60)
 
-# Start the application
 pfd.show()
 try:
     sys.exit(app.exec())

@@ -3,18 +3,11 @@ import sys
 
 from math import cos, radians, tan, pi, sin
 
-try:
-    from PySide6.QtWidgets import *
-    from PySide6.QtGui import *
-    from PySide6.QtCore import *
-    from PySide6.QtOpenGL import *
-    from PySide6.QtOpenGLWidgets import *
-except ImportError:
-    from PySide2.QtWidgets import *
-    from PySide2.QtGui import *
-    from PySide2.QtCore import *
-    from PySide2.QtOpenGL import *
-
+from PySide6.QtWidgets import *
+from PySide6.QtGui import *
+from PySide6.QtCore import *
+from PySide6.QtOpenGL import *
+from PySide6.QtOpenGLWidgets import *
 
 if "NO_GL" in os.environ and os.environ["NO_GL"] == "1":
     print("NO_GL is set, using QWidget instead of QOpenGLWidget", file=sys.stderr)
@@ -24,6 +17,7 @@ else:
 
 
 class QPrimaryFlightDisplay(WidgetClass):
+
     def __init__(self, parent=None):
         super(QPrimaryFlightDisplay, self).__init__(parent)
         self.pitch = 0
@@ -54,8 +48,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.fg2 = QPen(self.fg, 2 * s)
         self.fg3 = QPen(self.fg, 3 * s)
         self.fg3.setCapStyle(Qt.RoundCap)
-        self.hg = palette.color(
-            QPalette.Active, QPalette.Highlight)
+        self.hg = palette.color(QPalette.Active, QPalette.Highlight)
         self.hg2 = QPen(self.hg, 2 * s)
         self.hg2.setJoinStyle(Qt.RoundJoin)
         self.hg2.setCapStyle(Qt.RoundCap)
@@ -130,11 +123,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             painter.drawRect(2 * s, h - 48 * s, 96 * s, 46 * s)
             painter.setFont(self.font16)
             painter.setPen(self.fg)
-            painter.drawText(
-                rect,
-                Qt.AlignCenter,
-                "Armed" if self.arm else "Disarmed"
-            )
+            painter.drawText(rect, Qt.AlignCenter, "Armed" if self.arm else "Disarmed")
 
     def draw_vspeed(self):
         painter = self.painter
@@ -164,21 +153,10 @@ class QPrimaryFlightDisplay(WidgetClass):
         for i in range(l1, l2 + 1):
             pos = -i * per + v * r
             if (i % 2) == 0:
-                painter.drawLine(
-                    QLineF(x1, (y1 + y2) / 2 + pos, x1 + 15 * s, (y1 + y2) / 2 + pos))
-                painter.drawText(
-                    QRectF(
-                        x1 + 18 * s,
-                        (y1 + y2) / 2 + pos - 20 * s,
-                        x2 - 18 * s - x1,
-                        40 * s
-                    ),
-                    Qt.AlignVCenter | Qt.AlignLeft,
-                    str(int(round(abs(i * inc))))
-                )
+                painter.drawLine(QLineF(x1, (y1 + y2) / 2 + pos, x1 + 15 * s, (y1 + y2) / 2 + pos))
+                painter.drawText(QRectF(x1 + 18 * s, (y1 + y2) / 2 + pos - 20 * s, x2 - 18 * s - x1, 40 * s), Qt.AlignVCenter | Qt.AlignLeft, str(int(round(abs(i * inc)))))
             else:
-                painter.drawLine(
-                    QLineF(x1, (y1 + y2) / 2 + pos, x1 + 8 * s, (y1 + y2) / 2 + pos))
+                painter.drawLine(QLineF(x1, (y1 + y2) / 2 + pos, x1 + 8 * s, (y1 + y2) / 2 + pos))
         painter.restore()
         painter.setBrush(self.bsbr)
         painter.drawPolygon([
@@ -188,16 +166,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             QPointF(x1 - 33 * s, (y1 + y2) / 2 - 15 * s),
         ])
         painter.setFont(self.font16)
-        painter.drawText(
-            QRectF(
-                x1,
-                (y1 + y2) / 2 - 25 * s,
-                x2 - x1 - 8 * s,
-                50 * s
-            ),
-            Qt.AlignVCenter | Qt.AlignRight,
-            str(float(round(abs(v), 1)))
-        )
+        painter.drawText(QRectF(x1, (y1 + y2) / 2 - 25 * s, x2 - x1 - 8 * s, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(float(round(abs(v), 1))))
 
     def draw_altimeter(self):
         painter = self.painter
@@ -227,24 +196,12 @@ class QPrimaryFlightDisplay(WidgetClass):
         for i in range(l1, l2 + 1):
             pos = -i * per + v * r
             if (i % 2) == 0:
-                painter.drawLine(
-                    QLineF(x1, (y1 + y2) / 2 + pos, x1 + 25 * s, (y1 + y2) / 2 + pos))
-                painter.drawText(
-                    QRectF(
-                        x1 + 33 * s,
-                        (y1 + y2) / 2 + pos - 20 * s,
-                        x2 - 33 * s - x1,
-                        40 * s
-                    ),
-                    Qt.AlignVCenter | Qt.AlignLeft,
-                    str(i * inc)
-                )
+                painter.drawLine(QLineF(x1, (y1 + y2) / 2 + pos, x1 + 25 * s, (y1 + y2) / 2 + pos))
+                painter.drawText(QRectF(x1 + 33 * s, (y1 + y2) / 2 + pos - 20 * s, x2 - 33 * s - x1, 40 * s), Qt.AlignVCenter | Qt.AlignLeft, str(i * inc))
             else:
-                painter.drawLine(
-                    QLineF(x1, (y1 + y2) / 2 + pos, x1 + 15 * s, (y1 + y2) / 2 + pos))
+                painter.drawLine(QLineF(x1, (y1 + y2) / 2 + pos, x1 + 15 * s, (y1 + y2) / 2 + pos))
             for j in range(-5, 6):
-                painter.drawLine(QLineF(x1, (y1 + y2) / 2 + pos + j / 5 * per,
-                                 x1 + 8 * s, (y1 + y2) / 2 + pos + j / 5 * per))
+                painter.drawLine(QLineF(x1, (y1 + y2) / 2 + pos + j / 5 * per, x1 + 8 * s, (y1 + y2) / 2 + pos + j / 5 * per))
         painter.restore()
         painter.setBrush(self.bsbr)
         painter.drawPolygon([
@@ -255,16 +212,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             QPointF(x1 + 33 * s, (y1 + y2) / 2 - 25 * s),
         ])
         painter.setFont(self.font20)
-        painter.drawText(
-            QRectF(
-                x1,
-                (y1 + y2) / 2 - 25 * s,
-                x2 - 33 * s - x1,
-                50 * s
-            ),
-            Qt.AlignVCenter | Qt.AlignRight,
-            str(round(v))
-        )
+        painter.drawText(QRectF(x1, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
 
     def draw_airspeed(self):
         painter = self.painter
@@ -293,21 +241,10 @@ class QPrimaryFlightDisplay(WidgetClass):
         for i in range(l1, l2 + 1):
             pos = -i * per + v * r
             if (i % 2) == 0:
-                painter.drawLine(
-                    QLineF(x2, (y1 + y2) / 2 + pos, x2 - 25 * s, (y1 + y2) / 2 + pos))
-                painter.drawText(
-                    QRectF(
-                        x1,
-                        (y1 + y2) / 2 + pos - 20 * s,
-                        x2 - 33 * s - x1,
-                        40 * s
-                    ),
-                    Qt.AlignVCenter | Qt.AlignRight,
-                    str(i * inc)
-                )
+                painter.drawLine(QLineF(x2, (y1 + y2) / 2 + pos, x2 - 25 * s, (y1 + y2) / 2 + pos))
+                painter.drawText(QRectF(x1, (y1 + y2) / 2 + pos - 20 * s, x2 - 33 * s - x1, 40 * s), Qt.AlignVCenter | Qt.AlignRight, str(i * inc))
             else:
-                painter.drawLine(
-                    QLineF(x2, (y1 + y2) / 2 + pos, x2 - 15 * s, (y1 + y2) / 2 + pos))
+                painter.drawLine(QLineF(x2, (y1 + y2) / 2 + pos, x2 - 15 * s, (y1 + y2) / 2 + pos))
         painter.restore()
         painter.setBrush(self.bsbr)
         painter.drawPolygon([
@@ -318,16 +255,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             QPointF(x2 - 33 * s, (y1 + y2) / 2 - 25 * s),
         ])
         painter.setFont(self.font20)
-        painter.drawText(
-            QRectF(
-                x1,
-                (y1 + y2) / 2 - 25 * s,
-                x2 - 33 * s - x1,
-                50 * s
-            ),
-            Qt.AlignVCenter | Qt.AlignRight,
-            str(round(v))
-        )
+        painter.drawText(QRectF(x1, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
 
     def draw_heading(self):
         painter = self.painter
@@ -359,29 +287,20 @@ class QPrimaryFlightDisplay(WidgetClass):
                         t = "S"
                     elif i == 54:
                         t = "W"
-                    painter.drawText(
-                        QRectF(
-                            -20 * s, - x + 15 * s, 40 * s, 40 * s
-                        ),
-                        Qt.AlignCenter | Qt.AlignTop, t
-                    )
-                painter.drawLine(QLineF(0, - x, 0, - x + 15 * s))
+                    painter.drawText(QRectF(-20 * s, -x + 15 * s, 40 * s, 40 * s), Qt.AlignCenter | Qt.AlignTop, t)
+                painter.drawLine(QLineF(0, -x, 0, -x + 15 * s))
             elif i == 9 or i == 27 or i == 45 or i == 63:
                 painter.setPen(self.wrn3)
-                painter.drawLine(QLineF(0, - x, 0, - x + 30 * s))
+                painter.drawLine(QLineF(0, -x, 0, -x + 30 * s))
                 painter.setPen(self.fg3)
             else:
-                painter.drawLine(QLineF(0, - x, 0, - x + 7 * s))
+                painter.drawLine(QLineF(0, -x, 0, -x + 7 * s))
             painter.resetTransform()
         painter.setBrush(self.hg)
         painter.setPen(self.hg2)
         painter.drawLine(QLineF(w / 2, 17 * h / 16 - x, w / 2, 17 * h / 16 + x))
         painter.setPen(self.hg4)
-        painter.drawPolygon([
-            QPointF(w / 2 - 7 * s, 17 * h / 16 - x + 17 * s),
-            QPointF(w / 2, 17 * h / 16 - x + 2 * s),
-            QPointF(w / 2 + 7 * s, 17 * h / 16 - x + 17 * s)
-        ])
+        painter.drawPolygon([QPointF(w / 2 - 7 * s, 17 * h / 16 - x + 17 * s), QPointF(w / 2, 17 * h / 16 - x + 2 * s), QPointF(w / 2 + 7 * s, 17 * h / 16 - x + 17 * s)])
         painter.setPen(self.fg3)
         painter.setBrush(Qt.NoBrush)
         painter.drawEllipse(w / 2 - x, 17 * h / 16 - x, 2 * x, 2 * x)
@@ -394,11 +313,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         for i in range(1, 20):
             size = 80 * s * ((1 / 4) * i + 1 / 2) * 10 / (5 + i)
             if -(4 * r * 1.1 * s) < p + i * r * s < 4 * r * 1.1 * s:
-                self.draw_marker(p + i * r * s,
-                                 size if (i % 2) == 0 else 40 * s, f"  {i*r//10}", 255 - 255 * abs(p + i * r * s) / (4 * r * 1.1 * s))
+                self.draw_marker(p + i * r * s, size if (i % 2) == 0 else 40 * s, f"  {i*r//10}", 255 - 255 * abs(p + i * r * s) / (4 * r * 1.1 * s))
             if -(4 * r * 1.1 * s) < p - i * 50 * s < 4 * r * 1.1 * s:
-                self.draw_marker(p - i * r * s,
-                                 size if (i % 2) == 0 else 40 * s, f"  {i*r//10}", 255 - 255 * abs(p - i * r * s) / (4 * r * 1.1 * s))
+                self.draw_marker(p - i * r * s, size if (i % 2) == 0 else 40 * s, f"  {i*r//10}", 255 - 255 * abs(p - i * r * s) / (4 * r * 1.1 * s))
 
     def draw_marker(self, p, r, t="", alpha=128):
         painter = self.painter
@@ -409,11 +326,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.fg.setAlpha(alpha)
         self.fg3.setColor(self.fg)
         painter.setPen(self.fg3)
-        painter.drawLine(QLineF(
-            w / 2 - p * sin(b) - r * cos(b),
-            h / 2 + p * cos(b) - r * sin(b),
-            w / 2 - p * sin(b) + r * cos(b),
-            h / 2 + p * cos(b) + r * sin(b)))
+        painter.drawLine(QLineF(w / 2 - p * sin(b) - r * cos(b), h / 2 + p * cos(b) - r * sin(b), w / 2 - p * sin(b) + r * cos(b), h / 2 + p * cos(b) + r * sin(b)))
         trans = QTransform()
         trans.translate(w / 2, h / 2)
         trans.rotateRadians(b)
@@ -452,8 +365,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             painter.setPen(self.fg3)
             painter.setBrush(self.fg)
         painter.drawEllipse(w / 2 - 2 * s, h / 2 - x - 2 * s, 4 * s, 4 * s)
-        ps = [-pi / 6, pi / 6, pi / 3, -pi / 3, pi /
-              4, -pi / 4, pi / 18, -pi / 18, pi / 9, -pi / 9]
+        ps = [-pi / 6, pi / 6, pi / 3, -pi / 3, pi / 4, -pi / 4, pi / 18, -pi / 18, pi / 9, -pi / 9]
         for a in ps:
             if (a < -pi / 4 or a > pi / 4) and not (b < -7 * pi / 32 or b > 7 * pi / 32):
                 continue
