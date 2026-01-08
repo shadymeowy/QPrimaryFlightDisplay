@@ -1,81 +1,139 @@
+# coding = utf-8
+# Arch   = manyArch
+#
+# @File name:       example-dronekit.py
+# @brief:           目前准备作为启动pfd的主程序
+# @attention:
+# @Author:          wyb, 原作者
+# @History:         2026-01-08		Create
+# @TODO:            将timer不要了, 改为收到信号后更新
+
 import sys
-import math
-from random import uniform
-
-from PySide6.QtWidgets import *
-from PySide6.QtGui import *
-from PySide6.QtCore import *
-
+from utils import *
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer, QThread, Signal
 from QPrimaryFlightDisplay import QPrimaryFlightDisplay
 
+# 主程序逻辑
 app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay()
-pfd.zoom = 1
 
-# 模拟参数（缓慢变化）
-time_step = 0      # 用于生成平滑变化的全局时间变量
-roll_angle = 0
-pitch_angle = 0
-heading_angle = 0
-airspeed_val = 10
-alt_val = 0
-vspeed_val = 0
-battery_level = 50
-
-# 移除真实连接，改为模拟数据生成
-# vehicle = connect("udp:127.0.0.1:14551", wait_ready=True)
+# 全局参数初始化
+current_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1)
 
 
-def update():
-    global time_step, roll_angle, pitch_angle, heading_angle, airspeed_val, alt_val, vspeed_val, battery_level
+# --- 定时刷新函数：只负责将数据画到屏幕上 ---
+def update_display():
 
-    # 生成平滑变化的模拟数据（使用正弦函数和随机偏移）
-    time_step += 0.01 # 缓慢变化的时间步长
+    pfd.roll = current_params["roll"]         # rad
+    pfd.pitch = current_params["pitch"]       # rad
+    pfd.heading = current_params["heading"]   # deg
+    pfd.airspeed = current_params["airspeed"] # 无单位
+    pfd.alt = current_params["altitude"]      # 无单位
+    pfd.vspeed = current_params["vspeed"]
+    pfd.battery = current_params["battery"]   # 百分比数值，0~100，但是其他情况也支持
 
-    # 1. 生成缓慢波动的roll/pitch/heading（使用低频正弦）
-    # roll: ±30度，周期0.4秒（与pitch 0.5秒、heading 0.6秒互质）
-    roll_angle = math.sin(time_step * 0.4) * 0.1                
-    
-    # pitch: ±20度，周期0.5秒（与roll 0.4秒、heading 0.6秒互质）
-    pitch_angle = math.sin(time_step * 0.5) * 0.1
-                
-    # heading: -90~+90度，周期0.6秒（与roll 0.4秒、pitch 0.5秒互质）
-    heading_angle = math.sin(time_step * 0.6) * 0.1 
-
-    # 2. 生成缓慢变化的airspeed（10-20 m/s）
-    airspeed_val += (uniform(-0.1, 0.1) + 0.05) # 趋势缓慢增加
-    airspeed_val = max(10, min(20, airspeed_val))
-
-    # 3. 生成缓慢变化的altitude（0-100m）
-    alt_val += (uniform(-0.05, 0.05) + 0.02) # 趋势缓慢上升
-    alt_val = max(0, min(100, alt_val))
-
-    # 4. 生成vspeed（-2到+2 m/s）
-    vspeed_val = math.sin(time_step * 0.8) * 2
-
-    # 5. 电池电量（20-100%）
-    battery_level = (math.sin(time_step * 0.2) * 20 + 60) # 60%为中心波动
-
-    # 更新PFD显示
-    pfd.roll = roll_angle
-    pfd.pitch = pitch_angle
-    pfd.heading = heading_angle
-    pfd.airspeed = airspeed_val
-    pfd.alt = alt_val
-    pfd.vspeed = vspeed_val
+    # 固定参数
+    pfd.zoom = current_params["zoom"]
     pfd.skipskid = 0
-    pfd.arm = True # 模拟已连接状态
-    pfd.battery = battery_level
+    pfd.arm = True if current_params["arm"] == 1 else False
 
     pfd.update()
 
 
+# 设置定时器
 timer = QTimer()
-timer.timeout.connect(update)
-timer.start(1000 / 60)
+timer.timeout.connect(update_display)
+timer.start(1000 // 60) # 间隔1000ms//60FPS
 
 pfd.show()
-try:
-    sys.exit(app.exec())
-except AttributeError:
-    sys.exit(app.exec_())
+
+# ---------------------------------------------------------
+# 1. 定义一个专门处理输入的子线程
+# ---------------------------------------------------------
+from PySide6.QtCore import QThread, Signal
+
+
+class ConsoleInputThread(QThread):
+    update_signal = Signal(str, float)
+    exit_signal = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # 【关键点1】设置为守护线程
+        # 意味着：当主程序（GUI）退出时，这个线程会被操作系统强制杀死，
+        # 不管它是不是卡在 input() 上。
+        self.daemon = True # PySide6/Python中通常有效，但在Qt某些版本推荐在start前设置
+
+    def run(self):
+        print("-" * 50)
+        print("交互模式已启动。输入 'exit' 退出程序")
+        print("-" * 50)
+
+        while True:
+            # 这里的检查只能在用户输入了东西之后才会触发
+            if self.isInterruptionRequested():
+                break
+
+            try:
+                # 阻塞在这里...
+                user_input = input("CMD> ")
+
+                if user_input.strip() == "":
+                    continue
+
+                if user_input.strip().lower() == "exit":
+                    self.exit_signal.emit() # 通知主程关闭
+                    break
+
+                parts = user_input.split()
+                if len(parts) == 2:
+                    cmd = parts[0].lower()
+                    val = float(parts[1])
+                    self.update_signal.emit(cmd, val)
+                else:
+                    print("格式错误: roll 20")
+
+            except ValueError:
+                print("请输入有效数字")
+            except EOFError:
+                break
+            except Exception as e:
+                print(f"错误: {e}")
+
+        print("Console 线程退出")
+
+
+# --- 槽函数：处理来自子线程的命令 ---
+def handle_command(cmd, val):
+    global current_params
+
+    # 根据命令更新对应的参数
+    try:
+        print(f"当前 {cmd} 设定: {current_params[cmd]}")
+        current_params[cmd] = val
+        print(f"Set {cmd} to {val}")
+    except:
+        print(f"未知命令: {cmd}")
+
+
+# 启动输入子线程
+input_thread = ConsoleInputThread()
+input_thread.update_signal.connect(handle_command)
+input_thread.exit_signal.connect(app.quit) # 连接到应用程序的退出槽
+input_thread.start()
+
+
+def kill_input_thread():
+    if input_thread.isRunning():
+        print("正在强制终止输入线程...")
+        input_thread.terminate()
+        input_thread.wait()
+        print("输入线程已清理。")
+
+
+# 将 pfd 的关闭信号连接到这个强杀函数
+pfd.view_closed.connect(kill_input_thread)
+
+# 启动程序
+sys.exit(app.exec())
