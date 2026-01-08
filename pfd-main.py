@@ -9,9 +9,10 @@
 import sys
 from utils import *
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QThread, Signal, QTimer
 from QPrimaryFlightDisplay import QPrimaryFlightDisplay
 import time
+import math
 
 log.info("环境载入完成，开始初始化。")
 timestart = time.time()
@@ -22,29 +23,109 @@ pfd = QPrimaryFlightDisplay()
 
 # 全局参数初始化
 current_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1)
+last_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1)
 
 log.info(f"全局初始化完成，耗时  {time.time() - timestart} 秒。")
 
+# 记录上一帧的时间，用于计算 dt
+last_update_time = time.time()
 
+
+# 自适应FPS刷新动画，大概是1s逼近
 def sync_and_refresh():
-    pfd.roll = current_params["roll"]         # rad
-    pfd.pitch = current_params["pitch"]       # rad
-    pfd.heading = current_params["heading"]   # deg
-    pfd.airspeed = current_params["airspeed"] # 无单位
-    pfd.alt = current_params["altitude"]      # 无单位
-    pfd.vspeed = current_params["vspeed"]
-    pfd.battery = current_params["battery"]   # 百分比数值，0~100，但是其他情况也支持
+    global last_update_time
+    now = time.time()
+    dt = now - last_update_time
+    last_update_time = now
 
-    # 固定参数
+    # 防止第一帧 dt 过大导致跳变，或者 dt 为 0
+    if dt > 0.1: dt = 0.02
+
+    # 2. 定义平滑系数 (Speed Factor)
+    # 这个值决定了收敛速度。
+    # 4.0 意味着每秒缩小误差约为 e^-4 (约剩 1.8%)，配合 Snap 可以在 1秒内完全收敛。
+    # 如果觉得太慢，可以把 4.0 改成 6.0；如果觉得太快，改成 2.0。
+    speed = 4.0
+
+    # 计算当前帧的插值比例 (Time-based alpha)
+    # 公式：alpha = 1 - e^(-speed * dt)
+    alpha = 1.0 - math.exp(-speed * dt)
+
+    # 定义不同参数的收敛阈值 (当误差小于此值时，直接设为目标值)
+    # 不同的单位需要不同的精度，比如 radians 很小，altitude 很大
+    thresholds = {
+        "roll": 0.001,   # rad
+        "pitch": 0.001,  # rad
+        "heading": 0.1,  # deg
+        "airspeed": 0.1, # unit
+        "altitude": 0.1, # unit
+        "vspeed": 0.05,  # unit
+        "battery": 0.1   # percentage
+    }
+
+    # --- 核心平滑逻辑函数 ---
+    def smooth_update(key, is_angle=False):
+        target = current_params[key]
+        current = last_params[key]
+
+        # 如果已经是目标值，直接返回
+        if current == target:
+            return current
+
+        # 计算差值
+        diff = target - current
+
+        # 特殊处理：角度环绕 (Heading)
+        # 如果差值超过 180度，说明应该走另一边
+        if is_angle:
+            if diff > 180: diff -= 360
+            if diff < -180: diff += 360
+
+        # 钳位判断 (Snap): 如果差值非常小，直接完成
+        if abs(diff) < thresholds.get(key, 0.01):
+            last_params[key] = target # 强制相等
+            return target
+
+        # 执行平滑步进
+        new_val = current + diff * alpha
+
+        # 角度归一化 (保证结果在 0-360 之间)
+        if is_angle:
+            new_val = new_val % 360
+
+        last_params[key] = new_val
+        return new_val
+
+    # --- 3. 更新 last_params 并赋值给 pfd ---
+
+    # 姿态 (rad)
+    pfd.roll = smooth_update("roll")
+    pfd.pitch = smooth_update("pitch")
+
+    # 航向 (deg) - 开启角度特殊模式
+    pfd.heading = smooth_update("heading", is_angle=True)
+
+    # 飞行数据
+    pfd.airspeed = smooth_update("airspeed")
+    pfd.alt = smooth_update("altitude")
+    pfd.vspeed = smooth_update("vspeed")
+    pfd.battery = smooth_update("battery")
+
+    # --- 4. 固定参数 (无平滑) ---
     pfd.zoom = current_params["zoom"]
     pfd.skipskid = 0
     pfd.arm = True if current_params["arm"] == 1 else False
 
+    # 提交刷新
     pfd.update()
 
 
 pfd.show()
-sync_and_refresh()
+
+timer = QTimer()
+timer.timeout.connect(sync_and_refresh)
+timer.start(1000 / 60) # 1000ms/60FPS
+
 log.info(f"pfd 启动，耗时  {time.time() - timestart} 秒。")
 
 
@@ -102,7 +183,6 @@ def handle_command_and_refresh(cmd, val):
 
     try:
         current_params[cmd] = val
-        sync_and_refresh()
         log.info(f"Set {cmd} to {val}")
     except KeyError:
         log.err(f"未知参数命令: {cmd}")
