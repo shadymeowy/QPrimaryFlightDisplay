@@ -18,7 +18,7 @@ else:
 
 class QPrimaryFlightDisplay(WidgetClass):
     view_closed = Signal()
-    
+
     def closeEvent(self, event):
         self.view_closed.emit()
         super().closeEvent(event)
