@@ -22,8 +22,10 @@ app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay()
 
 # 全局参数初始化
-current_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1)
-last_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1)
+current_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1, skipskid=0)
+last_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1, skipskid=0)
+
+current_str_params = PrefixDict(airspeed_top="", airspeed_bottom="", altitude_top="", altitude_bottom="", text_southwest="", text_southeast="")
 
 log.info(f"全局初始化完成，耗时  {time.time() - timestart} 秒。")
 
@@ -54,13 +56,14 @@ def sync_and_refresh():
     # 定义不同参数的收敛阈值 (当误差小于此值时，直接设为目标值)
     # 不同的单位需要不同的精度，比如 radians 很小，altitude 很大
     thresholds = {
-        "roll": 0.001,   # rad
-        "pitch": 0.001,  # rad
-        "heading": 0.1,  # deg
-        "airspeed": 0.1, # unit
-        "altitude": 0.1, # unit
-        "vspeed": 0.05,  # unit
-        "battery": 0.1   # percentage
+        "roll": 0.001,    # rad 滚转
+        "pitch": 0.001,   # rad 俯仰
+        "heading": 0.1,   # deg 航向
+        "airspeed": 0.1,  # unit 空速
+        "altitude": 0.1,  # unit 高度
+        "vspeed": 0.05,   # unit 垂直速度
+        "battery": 0.1,   # percentage 电池电量
+        "skipskid": 0.001 # 侧滑,大概是0~1
     }
 
     # --- 核心平滑逻辑函数 ---
@@ -106,14 +109,18 @@ def sync_and_refresh():
     pfd.heading = smooth_update("heading", is_angle=True)
 
     # 飞行数据
-    pfd.airspeed = smooth_update("airspeed")
-    pfd.alt = smooth_update("altitude")
+    airspeed = smooth_update("airspeed")
+    pfd.airspeed = airspeed
+    pfd.airspeed2 = airspeed - 12.34 # 让两个不一样方便查看效果
+    alt = smooth_update("altitude")
+    pfd.alt = alt
     pfd.vspeed = smooth_update("vspeed")
     pfd.battery = smooth_update("battery")
+    pfd.alt2 = alt * 0.3048
 
     # --- 4. 固定参数 (无平滑) ---
     pfd.zoom = current_params["zoom"]
-    pfd.skipskid = 0
+    pfd.skipskid = smooth_update("skipskid")
     pfd.arm = True if current_params["arm"] == 1 else False
 
     # 提交刷新
