@@ -25,19 +25,38 @@ class QPrimaryFlightDisplay(WidgetClass):
 
     def __init__(self, parent=None):
         super(QPrimaryFlightDisplay, self).__init__(parent)
-        self.pitch = 0
         self.roll = 0
-        self.skipskid = 0
+        self.pitch = 0
         self.heading = 0
+        self.skipskid = 0
         self.airspeed = 0
         self.airspeed2 = 0
         self.alt = 0
-        self.alt2 = 0 # 第二高度, 一般是m
+        self.alt2 = 0
         self.vspeed = 0
         self.battery = 0
         self.arm = False
+
         self.zoom = 0.5
         self.setMinimumSize(int(900 * self.zoom), int(700 * self.zoom))
+
+        self.sethdg = 0
+        self.setairspeed = 0
+        self.setvspeed = 0
+        self.setalt = 0
+
+        self.fd_on = True
+        self.fdx = 0
+        self.fdy = 0
+
+        self.trk_on = True
+        self.trkhdg = 0
+        self.trkpitch = 0
+        self.trkroll = 0
+
+        self.ls_on = True
+        self.loc = 0
+        self.gs = 0
 
         # 安全值(警报值, 红色) TODO
         self.max_airspeed = 320
@@ -54,6 +73,13 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.p_min_alt = 90
         self.p_max_vs = 1500
         self.p_min_vs = -1500
+
+        self.text_airspeed_top = "speed(kts:m/s)"
+        self.text_airspeed_bottom = "ADIRS"
+        self.text_altitude_top = "altitude(ft:m)"
+        self.text_altitude_bottom = "ADIRS"
+        self.text_southwest = "."
+        self.text_southeast = "."
 
         if WidgetClass == QOpenGLWidget:
             self.setAutoFillBackground(False)
@@ -74,6 +100,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         # 定义缩放因子
         z = self.zoom
         s = self.scale
+
+        self.transparent = QColor(0, 0, 0, 0)
 
         # 设置前景色（WindowText）和不同宽度的画笔
         self.fg = QColor("#efefef")
@@ -110,6 +138,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.ground = QColor("#a38d51")
         self.yellow = QColor("#ffeb00")
         self.gray = QColor("#606060")
+        self.black = QColor("#000000")
+        self.blue = QColor("#04baf4")
 
         # 设置不同字号的字体
         self.font10 = QFont("Arial", 10 * z)
@@ -308,17 +338,6 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.bsbr)
         painter.setBrush(QColor("#000000"))
 
-        # 英尺框(主要)
-        painter.drawPolygon([
-            QPointF(x2 - 10 * s, (y1 + y2) / 2 - 25 * s),
-            QPointF(x2 - 10 * s, (y1 + y2) / 2 + 25 * s),
-            QPointF(x1 + 33 * s, (y1 + y2) / 2 + 25 * s),
-            QPointF(x1, (y1 + y2) / 2),
-            QPointF(x1 + 33 * s, (y1 + y2) / 2 - 25 * s),
-        ])
-        painter.setFont(self.font18)
-        painter.drawText(QRectF(x1 + 17 * s, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
-
         # 米 单位高度框, 次要
         painter.drawPolygon([
             QPointF(x2 - 10 * s, (y1 + y2) / 2 + 55 * s),
@@ -329,6 +348,23 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.bsbr)
         painter.setFont(self.font12)
         painter.drawText(QRectF(x1 + 17 * s, (y1 + y2) / 2 + 15 * s, x2 - 33 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(self.alt2, 1)))
+
+        # 英尺框(主要)
+        painter.save()
+        yellow_pen = QPen(self.yellow)
+        yellow_pen.setWidthF(5 * s)
+        painter.setPen(yellow_pen)
+        painter.setBrush(self.black)
+        painter.drawPolygon([
+            QPointF(x2 - 10 * s, (y1 + y2) / 2 - 25 * s),
+            QPointF(x2 - 10 * s, (y1 + y2) / 2 + 25 * s),
+            QPointF(x1 + 33 * s, (y1 + y2) / 2 + 25 * s),
+            QPointF(x1, (y1 + y2) / 2),
+            QPointF(x1 + 33 * s, (y1 + y2) / 2 - 25 * s),
+        ])
+        painter.restore()
+        painter.setFont(self.font18)
+        painter.drawText(QRectF(x1 + 17 * s, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
 
     # 空速
     def draw_airspeed(self):
@@ -345,8 +381,6 @@ class QPrimaryFlightDisplay(WidgetClass):
         x2 = x1 + 90 * s
         y1 = h / 15 + 20 * s
         y2 = h - y1 - 7 * s
-        self.bsbr.setAlpha(128)
-        painter.setBrush(self.bsbr)
         self.bsbr.setAlpha(255)
         painter.setPen(self.fg)
         painter.setBrush(self.gray)
@@ -369,15 +403,6 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.bsbr)
         painter.setBrush(QColor("#000000"))
 
-        # 空速
-        painter.drawPolygon([
-            QPointF(x1 - 15, (y1 + y2) / 2 - 25 * s),
-            QPointF(x1 - 15, (y1 + y2) / 2 + 25 * s),
-            QPointF(x2 - 33 * s, (y1 + y2) / 2 + 25 * s),
-            QPointF(x2, (y1 + y2) / 2),
-            QPointF(x2 - 33 * s, (y1 + y2) / 2 - 25 * s),
-        ])
-
         # 第二速度(一般是地速或者GPS速度)
         painter.drawPolygon([
             QPointF(x1 - 20, (y1 + y2) / 2 + 25 * s),
@@ -386,12 +411,29 @@ class QPrimaryFlightDisplay(WidgetClass):
             QPointF(x2 - 33 * s, (y1 + y2) / 2 + 25 * s),
         ])
         painter.setBrush(self.bsbr)
-        painter.setFont(self.font20)
-        painter.drawText(QRectF(x1 - 25, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1 + 20, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
+
         painter.setFont(self.font12)
         painter.drawText(QRectF(x1 - 27, (y1 + y2) / 2 + 15 * s, x2 - 33 * s - x1 + 15, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(self.airspeed2, 2)))
 
-    # 航向
+        # 空速
+        painter.save()
+        yellow_pen = QPen(self.yellow)
+        yellow_pen.setWidthF(5 * s)
+        painter.setPen(yellow_pen)
+        painter.setBrush(self.black)
+        painter.drawPolygon([
+            QPointF(x1 - 15, (y1 + y2) / 2 - 25 * s),
+            QPointF(x1 - 15, (y1 + y2) / 2 + 25 * s),
+            QPointF(x2 - 33 * s, (y1 + y2) / 2 + 25 * s),
+            QPointF(x2, (y1 + y2) / 2),
+            QPointF(x2 - 33 * s, (y1 + y2) / 2 - 25 * s),
+        ])
+        painter.restore()
+        painter.setBrush(self.bsbr)
+        painter.setFont(self.font20)
+        painter.drawText(QRectF(x1 - 25, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1 + 20, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
+
+    # 航向表
     def draw_heading(self):
         painter = self.painter
         w = self.geometry().width()
@@ -400,12 +442,16 @@ class QPrimaryFlightDisplay(WidgetClass):
         if self.heading is None:
             return
         hd = -radians(self.heading)
+        hdg = self.heading
+        trk = self.trkhdg
         x = min(4 * w / 16, 4 * h / 16)
-        painter.setPen(self.fg3)
-        self.bsbr.setAlpha(128)
-        painter.setBrush(self.bsbr)
-        self.bsbr.setAlpha(255)
+
+        # 罗盘背景
+        painter.resetTransform()
+        painter.setPen(self.fg)
+        painter.setBrush(self.gray)
         painter.drawEllipse(w / 2 - x, 17 * h / 16 - x, 2 * x, 2 * x)
+
         for i in range(72):
             trans = QTransform()
             trans.translate(w / 2, 17 * h / 16)
@@ -425,20 +471,57 @@ class QPrimaryFlightDisplay(WidgetClass):
                     painter.drawText(QRectF(-20 * s, -x + 15 * s, 40 * s, 40 * s), Qt.AlignCenter | Qt.AlignTop, t)
                 painter.drawLine(QLineF(0, -x, 0, -x + 15 * s))
             elif i == 9 or i == 27 or i == 45 or i == 63:
-                painter.setPen(self.wrn3)
                 painter.drawLine(QLineF(0, -x, 0, -x + 30 * s))
                 painter.setPen(self.fg3)
             else:
                 painter.drawLine(QLineF(0, -x, 0, -x + 7 * s))
             painter.resetTransform()
-        painter.setBrush(self.hg)
-        painter.setPen(self.hg2)
+
+        # trk 箭头
+        trans = QTransform()
+        trans.translate(w / 2, 17 * h / 16)
+        trans.rotateRadians(-degrees(trk))
+        painter.setTransform(trans)
+        painter.setBrush(self.black)
+        painter.setPen(self.blue)
         painter.drawLine(QLineF(w / 2, 17 * h / 16 - x, w / 2, 17 * h / 16 + x))
-        painter.setPen(self.hg4)
         painter.drawPolygon([QPointF(w / 2 - 7 * s, 17 * h / 16 - x + 17 * s), QPointF(w / 2, 17 * h / 16 - x + 2 * s), QPointF(w / 2 + 7 * s, 17 * h / 16 - x + 17 * s)])
-        painter.setPen(self.fg3)
-        painter.setBrush(Qt.NoBrush)
-        painter.drawEllipse(w / 2 - x, 17 * h / 16 - x, 2 * x, 2 * x)
+        painter.resetTransform()
+
+        # 机头方向HDG的黄色箭头
+        painter.setPen(self.yellow)
+        painter.drawLine(QLineF(w / 2, 17 * h / 16 - x, w / 2, 17 * h / 16 + x))
+        painter.drawPolygon([QPointF(w / 2 - 7 * s, 17 * h / 16 - x + 17 * s), QPointF(w / 2, 17 * h / 16 - x + 2 * s), QPointF(w / 2 + 7 * s, 17 * h / 16 - x + 17 * s)])
+
+        text_str = f"{hdg:05.1f}"
+        x = w / 2 + 20 * s
+        y = h - 10
+        fm = painter.fontMetrics()
+        text_width = fm.horizontalAdvance(text_str) # 文字宽度
+        text_height = fm.height()                   # 文字高度
+        text_ascent = fm.ascent()                   # 基线到顶部的距离
+        padding = 2
+        bg_rect = QRectF(x - 2, y - text_ascent - 2, text_width + 2 * padding, text_height + 2 * padding)
+        painter.setPen(self.yellow)
+        painter.setBrush(self.black)
+        painter.drawRect(bg_rect)
+        painter.setPen(self.fg)
+        painter.drawText(x, y, text_str)
+
+        text_str = f"{trk:05.1f}"
+        x = w / 2 - 70 * s
+        y = h - 10
+        fm = painter.fontMetrics()
+        text_width = fm.horizontalAdvance(text_str) # 文字宽度
+        text_height = fm.height()                   # 文字高度
+        text_ascent = fm.ascent()                   # 基线到顶部的距离
+        padding = 2
+        bg_rect = QRectF(x - 2, y - text_ascent - 2, text_width + 2 * padding, text_height + 2 * padding)
+        painter.setPen(self.blue)
+        painter.setBrush(self.black)
+        painter.drawRect(bg_rect)
+        painter.setPen(self.fg)
+        painter.drawText(x, y, text_str)
 
     # AIS俯仰刻度线
     def draw_markers(self):
@@ -555,12 +638,17 @@ class QPrimaryFlightDisplay(WidgetClass):
             painter.setPen(self.fg3)
             painter.setBrush(self.fg)
 
-        painter.setBrush(self.yellow)
+        painter.save()
+        yellow_pen = QPen(self.yellow)
+        yellow_pen.setWidthF(3 * s)
+        painter.setPen(yellow_pen)
+        painter.setBrush(self.black)
         painter.drawPolygon([                            # 0坡度黄色三角
             QPointF(w / 2, h / 2 - x),                   # 顶点 (指针尖端)
             QPointF(w / 2 - 16 * s, h / 2 - x - 32 * s), # 左上
             QPointF(w / 2 + 16 * s, h / 2 - x - 32 * s)  # 右上
         ])
+        painter.restore()
         painter.setBrush(self.fg)
         ps = [-pi / 6, pi / 6, pi / 3, -pi / 3, pi / 4, -pi / 4, pi / 18, -pi / 18, pi / 9, -pi / 9]
         for a in ps:
@@ -578,7 +666,11 @@ class QPrimaryFlightDisplay(WidgetClass):
         trans.translate(w / 2, h / 2)
         trans.rotateRadians(b)
         painter.setTransform(trans)
-        painter.setBrush(self.sky)
+        painter.save()
+        yellow_pen = QPen(self.yellow)
+        yellow_pen.setWidthF(5 * s)
+        painter.setPen(yellow_pen)
+        painter.setBrush(self.black)
         painter.drawPolygon([              # 1. 绘制坡度指针 (空心圆圈或圆点)
             QPointF(0, -x),                # 顶点 (指针尖端)
             QPointF(-18 * s, -x + 36 * s), # 左下
@@ -587,8 +679,8 @@ class QPrimaryFlightDisplay(WidgetClass):
 
         px = -20 * s - self.skipskid * 20 * s
         painter.drawRect(px, -x + 36 * s, 40 * s, 10 * s) # 2. 绘制侧滑仪 (Slip/Skid Indicator)
-        painter.setBrush(self.fg)
         painter.resetTransform()
+        painter.restore()
 
     # 飞机符号
     def draw_cursor(self):
@@ -612,7 +704,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         yellow_pen.setJoinStyle(Qt.MiterJoin)
 
         painter.setPen(yellow_pen)
-        painter.setBrush(Qt.black)
+        painter.setBrush(self.black)
 
         # --- 1. 绘制中心方块 ---
         center_rect = QRectF(cx - center_size / 2, cy - center_size / 2, center_size, center_size)

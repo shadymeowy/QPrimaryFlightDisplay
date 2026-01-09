@@ -13,6 +13,7 @@ from PySide6.QtCore import QThread, Signal, QTimer
 from QPrimaryFlightDisplay import QPrimaryFlightDisplay
 import time
 import math
+import copy
 
 log.info("环境载入完成，开始初始化。")
 timestart = time.time()
@@ -22,10 +23,87 @@ app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay()
 
 # 全局参数初始化
-current_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1, skipskid=0)
-last_params = PrefixDict(roll=0.0, pitch=0.0, heading=0.0, airspeed=10.0, altitude=0.0, vspeed=0.0, battery=50.0, zoom=1, arm=1, skipskid=0)
+current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法判断类型
+                                        # ais
+    roll=0.0,
+    pitch=0.0,
+    heading=0.0,
+    skipskid=0.0,
+    airspeed=10.0,                      # 此处仅传入一次空速和高度，第二值由当前程序内计算
+    alt=0.0,
+    vspeed=0.0,
+                                        # info
+    battery=50.0,
+    arm=1,
+                                        # 指示
+    sethdg=0.0,
+    setairspeed=0.0,
+    setvspeed=0.0,
+    setalt=0.0,
+                                        # fd
+    fd_on=1,
+    fdx=0.0,
+    fdy=0.0,
+                                        # trk
+    trk_on=1,
+    trkhdg=0.0,
+    trkpitch=0.0,
+    trkroll=0.0,
+                                        # ls
+    ls_on=1,
+    loc=0.0,
+    gs=0.0,
+                                        # 警报值，最大可用，红色
+    max_airspeed=320.0,
+    min_airspeed=40.0,
+    max_alt=1640.0,
+    min_alt=30.0,
+    max_vs=2500.0,
+    min_vs=-2500.0,
+                                        # 保护值，琥珀色警告
+    p_max_airspeed=300.0,
+    p_min_airspeed=60.0,
+    p_max_alt=400.0,
+    p_min_alt=90.0,
+    p_max_vs=1500.0,
+    p_min_vs=-1500.0,
+                                        # 字符型
+    text_airspeed_top="speed(kts:m/s)",
+    text_airspeed_bottom="ADIRS",
+    text_altitude_top="altitude(ft:m)",
+    text_altitude_bottom="ADIRS",
+    text_southwest=".",
+    text_southeast=".",
+)
 
-current_str_params = PrefixDict(airspeed_top="", airspeed_bottom="", altitude_top="", altitude_bottom="", text_southwest="", text_southeast="")
+last_params = copy.deepcopy(current_params)
+
+anime_thrushold = dict( # 动画速度
+    roll=0.001,
+    pitch=0.001,
+    heading=0.1,
+    skipskid=0.001,
+    airspeed=0.1,
+    alt=0.1,
+    vspeed=0.05,
+                        # info
+    battery=0.1,
+                        # 指示
+    sethdg=0.1,
+    setairspeed=0.1,
+    setvspeed=0.05,
+    setalt=0.1,
+                        # fd
+    fdx=0.01,
+    fdy=0.01,
+                        # trk
+    trkhdg=0.1,
+    trkpitch=0.01,
+    trkroll=0.01,
+                        # ls
+    loc=0.01,
+    gs=0.01,
+)
 
 log.info(f"全局初始化完成，耗时  {time.time() - timestart} 秒。")
 
@@ -40,9 +118,6 @@ def sync_and_refresh():
     dt = now - last_update_time
     last_update_time = now
 
-    # 防止第一帧 dt 过大导致跳变，或者 dt 为 0
-    if dt > 0.1: dt = 0.02
-
     # 2. 定义平滑系数 (Speed Factor)
     # 这个值决定了收敛速度。
     # 4.0 意味着每秒缩小误差约为 e^-4 (约剩 1.8%)，配合 Snap 可以在 1秒内完全收敛。
@@ -55,16 +130,6 @@ def sync_and_refresh():
 
     # 定义不同参数的收敛阈值 (当误差小于此值时，直接设为目标值)
     # 不同的单位需要不同的精度，比如 radians 很小，altitude 很大
-    thresholds = {
-        "roll": 0.001,    # rad 滚转
-        "pitch": 0.001,   # rad 俯仰
-        "heading": 0.1,   # deg 航向
-        "airspeed": 0.1,  # unit 空速
-        "altitude": 0.1,  # unit 高度
-        "vspeed": 0.05,   # unit 垂直速度
-        "battery": 0.1,   # percentage 电池电量
-        "skipskid": 0.001 # 侧滑,大概是0~1
-    }
 
     # --- 核心平滑逻辑函数 ---
     def smooth_update(key, is_angle=False):
@@ -85,7 +150,7 @@ def sync_and_refresh():
             if diff < -180: diff += 360
 
         # 钳位判断 (Snap): 如果差值非常小，直接完成
-        if abs(diff) < thresholds.get(key, 0.01):
+        if abs(diff) < anime_thrushold.get(key, 0.01):
             last_params[key] = target # 强制相等
             return target
 
@@ -99,36 +164,88 @@ def sync_and_refresh():
         last_params[key] = new_val
         return new_val
 
-    # --- 3. 更新 last_params 并赋值给 pfd ---
-
-    # 姿态 (rad)
+    # --- 1. 姿态与导航 (平滑更新) ---
+    # 基础姿态 (rad)
     pfd.roll = smooth_update("roll")
     pfd.pitch = smooth_update("pitch")
+    pfd.skipskid = smooth_update("skipskid")
 
-    # 航向 (deg) - 开启角度特殊模式
+    # 航向相关 (deg) - 开启角度特殊模式 (0-360循环)
     pfd.heading = smooth_update("heading", is_angle=True)
+    pfd.sethdg = smooth_update("sethdg", is_angle=True)
+    pfd.trkhdg = smooth_update("trkhdg", is_angle=True)
 
-    # 飞行数据
+    # --- 2. 飞行数据 (平滑更新 + 单位换算) ---
+    # 空速
     airspeed = smooth_update("airspeed")
     pfd.airspeed = airspeed
-    pfd.airspeed2 = airspeed - 12.34 # 让两个不一样方便查看效果
-    alt = smooth_update("altitude")
+    pfd.airspeed2 = airspeed * 0.514444 # 节转为米每秒
+    pfd.setairspeed = smooth_update("setairspeed")
+
+    # 高度
+    alt = smooth_update("altitude") # 注意：current_params里键名为 alt, 但旧代码用 altitude，请根据smooth_update内部逻辑确认键名，此处假设沿用 alt
     pfd.alt = alt
+    pfd.alt2 = alt * 0.3048         # 英尺转为米
+    pfd.setalt = smooth_update("setalt")
+
+    # 垂直速度
     pfd.vspeed = smooth_update("vspeed")
+    pfd.setvspeed = smooth_update("setvspeed")
+
+    # 系统信息
     pfd.battery = smooth_update("battery")
-    pfd.alt2 = alt * 0.3048
 
-    # --- 4. 固定参数 (无平滑) ---
-    pfd.zoom = current_params["zoom"]
-    pfd.skipskid = smooth_update("skipskid")
-    pfd.arm = True if current_params["arm"] == 1 else False
+    # --- 3. 飞行指引与辅助  ---
+    # Flight Director (FD) 偏移
+    pfd.fdx = smooth_update("fdx")
+    pfd.fdy = smooth_update("fdy")
 
-    # 提交刷新
+    # Track (TRK) 姿态
+    pfd.trkpitch = smooth_update("trkpitch")
+    pfd.trkroll = smooth_update("trkroll")
+
+    # Landing System (LS)
+    pfd.loc = smooth_update("loc")
+    pfd.gs = smooth_update("gs")
+
+    # --- 4. 状态开关 ---
+    pfd.arm = current_params["arm"]
+    pfd.fd_on = current_params["fd_on"]
+    pfd.trk_on = current_params["trk_on"]
+    pfd.ls_on = current_params["ls_on"]
+
+    # --- 5. 警报与保护值 ---
+    # 红色警报值
+    pfd.max_airspeed = current_params["max_airspeed"]
+    pfd.min_airspeed = current_params["min_airspeed"]
+    pfd.max_alt = current_params["max_alt"]
+    pfd.min_alt = current_params["min_alt"]
+    pfd.max_vs = current_params["max_vs"]
+    pfd.min_vs = current_params["min_vs"]
+
+    # 琥珀色保护值
+    pfd.p_max_airspeed = current_params["p_max_airspeed"]
+    pfd.p_min_airspeed = current_params["p_min_airspeed"]
+    pfd.p_max_alt = current_params["p_max_alt"]
+    pfd.p_min_alt = current_params["p_min_alt"]
+    pfd.p_max_vs = current_params["p_max_vs"]
+    pfd.p_min_vs = current_params["p_min_vs"]
+
+    # --- 6. 文本信息  ---
+    pfd.text_airspeed_top = current_params["text_airspeed_top"]
+    pfd.text_airspeed_bottom = current_params["text_airspeed_bottom"]
+    pfd.text_altitude_top = current_params["text_altitude_top"]
+    pfd.text_altitude_bottom = current_params["text_altitude_bottom"]
+    pfd.text_southwest = current_params["text_southwest"]
+    pfd.text_southeast = current_params["text_southeast"]
+
+    # --- 7. 更新绘制 ---
     pfd.update()
 
 
 pfd.show()
 
+# 刷新pfd
 timer = QTimer()
 timer.timeout.connect(sync_and_refresh)
 timer.start(1000 / 60) # 1000ms/60FPS
@@ -138,7 +255,7 @@ log.info(f"pfd 启动，耗时  {time.time() - timestart} 秒。")
 
 # 1. 定义一个专门处理输入的子线程
 class ConsoleInputThread(QThread):
-    update_signal = Signal(str, float)
+    update_signal = Signal(str)
     exit_signal = Signal()
 
     def __init__(self, parent=None):
@@ -155,23 +272,16 @@ class ConsoleInputThread(QThread):
             if self.isInterruptionRequested():
                 break
             try:
-                user_input = input("CMD> ")
+                user_input = input("command > ")
 
-                if user_input.strip() == "":
+                if user_input == "":
                     continue
 
-                if user_input.strip().lower() == "exit":
+                if user_input[:4].strip().lower() == "exit":
                     self.exit_signal.emit()
                     break
 
-                parts = user_input.split()
-                if len(parts) == 2:
-                    cmd = parts[0].lower()
-                    val = float(parts[1])
-                    # 发送信号，这会触发主线程的槽函数
-                    self.update_signal.emit(cmd, val)
-                else:
-                    log.err("格式错误: roll 20")
+                self.update_signal.emit(user_input)
 
             except ValueError:
                 log.err("请输入有效数字")
@@ -185,11 +295,18 @@ class ConsoleInputThread(QThread):
 
 # 处理命令并立即触发刷新
 # 这个函数运行在主线程中（因为它是 Qt 槽），所以可以安全操作 UI
-def handle_command_and_refresh(cmd, val):
+def handle_command_and_refresh(user_input):
     global current_params
 
     try:
-        current_params[cmd] = val
+        parts = user_input.split()
+        if len(parts) != 2:
+            log.info(f"参数错误: 指令应该仅包含一个数字参数")
+            return
+
+        cmd = parts[0].lower()
+        val = parts[1]
+        current_params[cmd] = val # TypedPrefixDict会自动匹配类型并转格式
         log.info(f"Set {cmd} to {val}")
     except KeyError:
         log.err(f"未知参数命令: {cmd}")

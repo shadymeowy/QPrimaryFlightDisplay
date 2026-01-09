@@ -1,4 +1,5 @@
 from typing import Any, List, Tuple, Optional, Callable, Dict, Union
+import copy
 
 
 class PrefixDict(dict):
@@ -16,7 +17,7 @@ class PrefixDict(dict):
 
         # 2. 类型检查（只处理字符串进行模糊匹配）
         if not isinstance(key, str):
-            raise KeyError(f"Key '{key}' not found and is not a string")
+            raise KeyError(f"键 '{key}' 未找到且不是一个字符串")
 
         # 3. 寻找模糊匹配的候选键
         candidates = []
@@ -30,10 +31,10 @@ class PrefixDict(dict):
 
         # 4. 结果判定
         if not candidates:
-            raise KeyError(f"Key '{key}' not found (strict mode: no new keys allowed)")
+            raise KeyError(f"键 '{key}' 未找到（严格模式：不允许新键）")
 
         if len(candidates) > 1:
-            raise KeyError(f"Ambiguous key: '{key}' matches {candidates}")
+            raise KeyError(f"模糊的键: '{key}' 匹配 {candidates} 出现多个, 无法知道需要选择哪一个.")
 
         return candidates[0]
 
@@ -51,6 +52,34 @@ class PrefixDict(dict):
             return self[key]
         except KeyError:
             return default
+
+    def __deepcopy__(self, memo):
+        # 绕过 __init__ 创建一个新的空实例
+        cls = self.__class__
+        new_obj = cls.__new__(cls)
+        memo[id(self)] = new_obj
+        for k, v in self.items():
+            dict.__setitem__(new_obj, copy.deepcopy(k, memo), copy.deepcopy(v, memo))
+        if hasattr(self, '__dict__'):
+            new_obj.__dict__.update(copy.deepcopy(self.__dict__, memo))
+        return new_obj
+
+
+class TypedPrefixDict(PrefixDict):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._type_map = {k: type(v) for k, v in self.items()}
+
+    def __setitem__(self, key, value):
+        real_key = self._get_real_key(key)
+        target_type = self._type_map[real_key]
+        if not isinstance(value, target_type) and target_type is not type(None):
+            try:
+                value = target_type(value)
+            except (ValueError, TypeError) as e:
+                raise TypeError(f"无法将 '{key}' 的值转换为 {target_type.__name__}") from e
+        super().__setitem__(real_key, value)
 
 
 def clever_format(nums: List[int | float] | int | float, format="{:7.3f}") -> List[str]:
@@ -136,3 +165,69 @@ class print_color():
 
 
 log = print_color() # 实例化一个用来输出日志的对象
+
+
+def command_str(func_prefixdict: dict, cmd: str):
+    """
+    解析并执行命令字符串。基于prefixdict的双向指令解析, 即指令可以不完整, 会自动匹配最接近的那个
+
+    参数:
+        func_prefixdict (dict): 一个字典，键为命令前缀，值为对应的函数。
+        cmd (str): 要解析和执行的命令字符串。
+
+    功能:
+        1. 检查命令字符串是否为空，若为空则返回。
+        2. 将命令字符串拆分为命令名和参数列表。
+        3. 根据命令名从 func_prefixdict 中查找对应的函数。
+        4. 若找不到对应函数，则记录错误信息并返回。
+        5. 执行找到的函数，并传递参数列表作为参数。若执行过程中发生错误，记录相应的错误信息。
+    """
+    if not cmd or not cmd.strip():
+        return
+
+    try:
+        parts = cmd.split()
+    except ValueError as e:
+        log.err(f"指令解析失败: {e}")
+        return
+
+    cmd_name = parts[0]
+    cmd_args = parts[1:]
+
+    func = func_prefixdict[cmd_name]
+    if not func:
+        log.err(f"未找到指令: {cmd_name}")
+        return
+
+    try:
+        func(*cmd_args)
+    except TypeError as e:
+        log.err(f"指令 '{cmd_name}' 参数错误: {e}")
+    except Exception as e:
+        log.err(f"指令 '{cmd_name}' 执行期间崩溃: {e}")
+
+
+if __name__ == "__main__":
+
+    # 测试指令执行函数
+    def foo():
+        log.note("foo")
+
+    def bar1(a):
+        log.note(f"foo1 {a}")
+
+    def bar2(a, b):
+        log.note(f"foo2 {a}, {b}")
+
+    cmddict = PrefixDict(foo=foo, bar1=bar1, bar2=bar2)
+
+    command_str(cmddict, "foo")
+    command_str(cmddict, "bar1 10")
+    command_str(cmddict, "bar2 20 30")
+
+    x = TypedPrefixDict(a=1, b=2.3, c="test")
+    print(x)
+    x["c"] = 123
+    x["b"] = "16"
+    x["a"] = "2"
+    print(x)
