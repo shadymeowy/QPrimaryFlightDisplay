@@ -144,7 +144,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.err3 = QPen(self.err, 3 * s)
         self.err3.setJoinStyle(Qt.RoundJoin)
         self.err3.setCapStyle(Qt.RoundCap)
-        self.pst = QColor("#27ae60") # 绿色
+        self.pst = QColor("#47c852") # 绿色
         self.green = self.pst        # 绿色
 
         # 设置特殊颜色
@@ -179,6 +179,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.draw_region()         # 地面区域
         self.draw_region(sky=True) # 天空区域
         self.draw_markers()        # AIS俯仰刻度线
+        self.draw_fd()             # fd指引
         self.draw_cursor()         # 飞机符号
         self.draw_rounded_mask()   # AIS遮罩
         self.draw_skipskid()       # 坡度指示器和侧滑仪
@@ -620,7 +621,7 @@ class QPrimaryFlightDisplay(WidgetClass):
                 sethd = 1.22173 * sethd / abs(sethd)
                 heading_arrow(self.blue, sethd, 5)
 
-        if self.target_on: # 目标箭头 (他没有指数, 因为文本放不下了, 详细放到ND吧)
+        if self.target_on:               # 目标箭头 (他没有指数, 因为文本放不下了, 详细放到ND吧)
             if abs(targethd) <= 1.22173: # 70度大概
                 heading_arrow(self.pink, targethd, 5)
             else:                        # 超过70度就闪烁且靠边
@@ -1035,3 +1036,30 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.sky if sky else self.ground)
         painter.drawPolygon(points)
         self.draw_horizon_heading()
+
+    def draw_fd(self):
+        if self.fd_on:
+            painter = self.painter
+            w = self.geometry().width()
+            h = self.geometry().height()
+            fdx = self.fdx
+            fdy = -self.fdy
+            s = self.scale
+            gap = 7 * w / 16 - 280 * s
+            xc = w / 2
+            yc = h / 2
+            x = xc + fdx * gap
+            y = yc + fdy * gap
+
+            painter.save()
+            pen = QPen(self.black, 7 * s)
+            pen.setCapStyle(Qt.RoundCap)
+            painter.setPen(pen)
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.drawLine(QPointF(x, yc - gap), QPointF(x, yc + gap)) # x
+            painter.drawLine(QPointF(xc - gap, y), QPointF(xc + gap, y)) # y
+            pen = QPen(self.green, 4 * s)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(x, yc - gap), QPointF(x, yc + gap)) # x
+            painter.drawLine(QPointF(xc - gap, y), QPointF(xc + gap, y)) # y
+            painter.restore()
