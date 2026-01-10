@@ -35,8 +35,8 @@ current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法�
     airspeed=10.0,                      # 此处仅传入一次空速和高度，第二值由当前程序内计算
     alt=0.0,
     vspeed=0.0,
-    trunrate=0,                         # 转弯速度
-    airspeedtrend=0,                    #速度趋势
+    trunrate=0.0,                       # 转弯速度
+    airspeedtrend=0.0,                  #速度趋势
                                         # info
     redalert="",
     amberalarm="",

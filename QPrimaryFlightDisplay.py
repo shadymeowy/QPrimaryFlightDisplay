@@ -385,7 +385,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         per = 40 * s
         inc = 5    # 刻度间隔
 
-        r = per / inc
+        r = per / inc        # 一个刻度的长度
         x1 = w / 16 + 35 * s
         x2 = x1 + 90 * s
         y1 = h / 15 + 20 * s
@@ -403,10 +403,10 @@ class QPrimaryFlightDisplay(WidgetClass):
         l2 = int(((y1 + y2) / 2 + v * r - y1) / per) + 1
         for i in range(l1, l2 + 1):
             pos = -i * per + v * r
-            if (i % 2) == 0:
+            if (i % 2) == 0: # 大数字
                 painter.drawLine(QLineF(x2, (y1 + y2) / 2 + pos, x2 - 25 * s, (y1 + y2) / 2 + pos))
                 painter.drawText(QRectF(x1, (y1 + y2) / 2 + pos - 20 * s, x2 - 33 * s - x1, 40 * s), Qt.AlignVCenter | Qt.AlignRight, str(i * inc))
-            else:
+            else:            # 短刻度线
                 painter.drawLine(QLineF(x2, (y1 + y2) / 2 + pos, x2 - 15 * s, (y1 + y2) / 2 + pos))
         painter.restore()
         painter.setBrush(self.bsbr)
@@ -441,6 +441,13 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.bsbr)
         painter.setFont(self.font20)
         painter.drawText(QRectF(x1 - 25, (y1 + y2) / 2 - 25 * s, x2 - 33 * s - x1 + 20, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
+
+        # 速度趋势
+        pen = QPen(self.yellow)
+        pen.setWidth(7.5 * s)
+        painter.setPen(pen)
+        painter.setBrush(self.yellow)
+        painter.drawLine(QLineF(x2 - 3.75 * s, (y1 + y2) / 2, x2 - 3.75 * s, (y1 + y2) / 2 - self.airspeedtrend * r)) # TODO
 
     # 航向表
     def draw_heading(self):
@@ -539,7 +546,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         # 转弯速度仪
         rect = QRectF(w / 2 - x + 2.5 * s, 17 * h / 16 - x + 2.5 * s, 2 * x - 2.5 * s, 2 * x - 2.5 * s)
         pen = QPen(self.yellow)
-        pen.setWidth(2.5)
+        pen.setWidth(5 * s)
         painter.setPen(pen)
         painter.setBrush(self.yellow)
         qt_start_angle = 90 * 16
