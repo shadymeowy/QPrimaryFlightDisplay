@@ -45,6 +45,10 @@ current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法�
     setairspeed=0.0,
     setvspeed=0.0,
     setalt=0.0,
+                                        # 目标设定
+    target_on=1,
+    targethdg=0.0,
+    targetpitch=0.0,
                                         # fd
     fd_on=1,
     fdx=0.0,
@@ -98,6 +102,8 @@ anime_thrushold = dict( # 动画速度
     setairspeed=0.1,
     setvspeed=0.05,
     setalt=0.1,
+    targethdg=0.1,
+    targetpitch=0.1,
                         # fd
     fdx=0.01,
     fdy=0.01,
@@ -198,6 +204,8 @@ def sync_and_refresh():
     pfd.setvspeed = smooth_update("setvspeed")
     pfd.trunrate = smooth_update("trunrate")
     pfd.airspeedtrend = smooth_update("airspeedtrend")
+    pfd.targethdg = smooth_update("targethdg", is_angle=True)
+    pfd.targetpitch = smooth_update("targetpitch") # 虽然是角度但是不存在 359-> 1的问题
 
     # --- 3. 飞行指引与辅助  ---
     # Flight Director (FD) 偏移
@@ -216,6 +224,7 @@ def sync_and_refresh():
     pfd.fd_on = current_params["fd_on"]
     pfd.trk_on = current_params["trk_on"]
     pfd.ls_on = current_params["ls_on"]
+    pfd.target_on = current_params["target_on"]
 
     # 警告状态
     pfd.redalert = current_params["redalert"] if current_params["redalert"] not in ["noalarm", "noalert"] else ""
