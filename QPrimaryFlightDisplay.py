@@ -81,6 +81,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.text_southwest = "."
         self.text_southeast = "."
 
+        self.redalert = "",
+        self.amberalarm = "",
+
         if WidgetClass == QOpenGLWidget:
             self.setAutoFillBackground(False)
             fmt = QSurfaceFormat()
@@ -124,10 +127,12 @@ class QPrimaryFlightDisplay(WidgetClass):
         # 设置基础色（Base）和警告、错误、提示颜色
         self.bsbr = QColor("#1e1e1e")
         self.wrn = QColor("#f67400") # 琥珀色
+        self.amber = self.wrn        # 琥珀色
         self.wrn3 = QPen(self.wrn, 3 * s)
         self.wrn3.setJoinStyle(Qt.RoundJoin)
         self.wrn3.setCapStyle(Qt.RoundCap)
         self.err = QColor("#aa1100") # 红色
+        self.red = self.err          # 红色
         self.err3 = QPen(self.err, 3 * s)
         self.err3.setJoinStyle(Qt.RoundJoin)
         self.err3.setCapStyle(Qt.RoundCap)
@@ -212,29 +217,28 @@ class QPrimaryFlightDisplay(WidgetClass):
         h = self.geometry().height()
         s = self.scale
         painter = self.painter
-        if self.battery is not None:
-            painter.setBrush(self.bsbr)
-            painter.setPen(self.fg)
-            rect = QRectF(w - 100 * s, h - 50 * s, 100 * s, 50 * s)
-            painter.drawRect(rect)
-            painter.setBrush(self.hg)
-            painter.setPen(self.hg)
-            painter.drawRect(w - 98 * s, h - 48 * s, (96 * s) * (self.battery / 100), 46 * s)
-            painter.setFont(self.font16)
-            painter.setPen(self.fg)
-            painter.drawText(rect, Qt.AlignCenter, f"{round(self.battery)}%")
 
-        if self.arm is not None:
+        if self.redalert == "":
             painter.setBrush(self.bsbr)
-            painter.setPen(self.fg)
-            rect = QRectF(0, h - 50 * s, 100 * s, 50 * s)
-            painter.drawRect(rect)
-            painter.setBrush(self.pst if self.arm else self.err)
-            painter.setPen(self.pst if self.arm else self.err)
-            painter.drawRect(2 * s, h - 48 * s, 96 * s, 46 * s)
-            painter.setFont(self.font16)
-            painter.setPen(self.fg)
-            painter.drawText(rect, Qt.AlignCenter, "Armed" if self.arm else "Disarmed")
+        else:
+            painter.setBrush(self.red)
+        painter.setPen(self.fg)
+        rect = QRectF(w - 250 * s, h - 50 * s, 250 * s, 50 * s)
+        painter.drawRect(rect)
+        painter.setFont(self.font16)
+        painter.setPen(self.fg)
+        painter.drawText(rect, Qt.AlignCenter, f"{self.redalert}")
+
+        if self.amberalarm == "":
+            painter.setBrush(self.bsbr)
+        else:
+            painter.setBrush(self.amber)
+        painter.setPen(self.fg)
+        rect = QRectF(0, h - 50 * s, 250 * s, 50 * s)
+        painter.drawRect(rect)
+        painter.setFont(self.font16)
+        painter.setPen(self.fg)
+        painter.drawText(rect, Qt.AlignCenter, f"{self.amberalarm}")
 
     # 垂直速度
     def draw_vspeed(self):

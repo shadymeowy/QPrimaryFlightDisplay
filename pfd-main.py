@@ -33,8 +33,8 @@ current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法�
     alt=0.0,
     vspeed=0.0,
                                         # info
-    battery=50.0,
-    arm=1,
+    redalert="",
+    amberalarm="",
                                         # 指示
     sethdg=0.0,
     setairspeed=0.0,
@@ -86,8 +86,6 @@ anime_thrushold = dict( # 动画速度
     airspeed=0.1,
     alt=0.1,
     vspeed=0.05,
-                        # info
-    battery=0.1,
                         # 指示
     sethdg=0.1,
     setairspeed=0.1,
@@ -179,7 +177,7 @@ def sync_and_refresh():
     # 空速
     airspeed = smooth_update("airspeed")
     pfd.airspeed = airspeed
-    pfd.airspeed2 = airspeed * 0.514444 # 节转为米每秒
+    pfd.airspeed2 = airspeed / 3.6 # km/h转为米每秒
     pfd.setairspeed = smooth_update("setairspeed")
 
     # 高度
@@ -191,9 +189,6 @@ def sync_and_refresh():
     # 垂直速度
     pfd.vspeed = smooth_update("vspeed")
     pfd.setvspeed = smooth_update("setvspeed")
-
-    # 系统信息
-    pfd.battery = smooth_update("battery")
 
     # --- 3. 飞行指引与辅助  ---
     # Flight Director (FD) 偏移
@@ -209,10 +204,13 @@ def sync_and_refresh():
     pfd.gs = smooth_update("gs")
 
     # --- 4. 状态开关 ---
-    pfd.arm = current_params["arm"]
     pfd.fd_on = current_params["fd_on"]
     pfd.trk_on = current_params["trk_on"]
     pfd.ls_on = current_params["ls_on"]
+
+    # 警告状态
+    pfd.redalert = current_params["redalert"] if current_params["redalert"] not in ["noalarm", "noalert"] else ""
+    pfd.amberalarm = current_params["amberalarm"] if current_params["amberalarm"] not in ["noalarm", "noalert"] else ""
 
     # --- 5. 警报与保护值 ---
     # 红色警报值
