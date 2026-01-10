@@ -35,6 +35,8 @@ current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法�
     airspeed=10.0,                      # 此处仅传入一次空速和高度，第二值由当前程序内计算
     alt=0.0,
     vspeed=0.0,
+    trunrate=0,                         # 转弯速度
+    airspeedtrend=0,                    #速度趋势
                                         # info
     redalert="",
     amberalarm="",
@@ -89,6 +91,8 @@ anime_thrushold = dict( # 动画速度
     airspeed=0.1,
     alt=0.1,
     vspeed=0.05,
+    trunrate=0.1,
+    airspeedtrend=0.1,
                         # 指示
     sethdg=0.1,
     setairspeed=0.1,
@@ -192,6 +196,8 @@ def sync_and_refresh():
     # 垂直速度
     pfd.vspeed = smooth_update("vspeed")
     pfd.setvspeed = smooth_update("setvspeed")
+    pfd.trunrate = smooth_update("trunrate")
+    pfd.airspeedtrend = smooth_update("airspeedtrend")
 
     # --- 3. 飞行指引与辅助  ---
     # Flight Director (FD) 偏移

@@ -34,8 +34,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.alt = 0
         self.alt2 = 0
         self.vspeed = 0
-        self.battery = 0
-        self.arm = False
+        self.trunrate = 0
+        self.airspeedtrend = 0
 
         self.zoom = zoom
         self.setMinimumSize(int(900 * self.zoom), int(700 * self.zoom))
@@ -533,8 +533,18 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setPen(self.yellow)
         hdgx = x
         painter.setBrush(self.black)
-        painter.drawLine(QLineF(cx, cy - hdgx - 15 * s, cx, cy - hdgx))
+        painter.drawLine(QLineF(cx, cy - hdgx - 15 * s, cx, cy - hdgx + 15 * s))
         painter.drawLine(QLineF(cx - 5 * s, cy - hdgx - 10 * s, cx + 5 * s, cy - hdgx - 10 * s))
+
+        # 转弯速度仪
+        rect = QRectF(w / 2 - x + 2.5 * s, 17 * h / 16 - x + 2.5 * s, 2 * x - 2.5 * s, 2 * x - 2.5 * s)
+        pen = QPen(self.yellow)
+        pen.setWidth(2.5)
+        painter.setPen(pen)
+        painter.setBrush(self.yellow)
+        qt_start_angle = 90 * 16
+        qt_span_angle = int(-self.trunrate * 16)
+        painter.drawArc(rect, qt_start_angle, qt_span_angle)
 
         # hdg 字
         text_str = f"{hdg:05.1f}"
