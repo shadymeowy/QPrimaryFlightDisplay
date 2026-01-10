@@ -23,8 +23,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.view_closed.emit()
         super().closeEvent(event)
 
-    def __init__(self, parent=None):
-        super(QPrimaryFlightDisplay, self).__init__(parent)
+    def __init__(self, zoom=0.5, parent=None):
+        super().__init__(parent)
         self.roll = 0
         self.pitch = 0
         self.heading = 0
@@ -37,8 +37,10 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.battery = 0
         self.arm = False
 
-        self.zoom = 0.5
+        self.zoom = zoom
         self.setMinimumSize(int(900 * self.zoom), int(700 * self.zoom))
+        self.resize(int(900 * self.zoom), int(700 * self.zoom))
+        self.setWindowTitle("PFD")
 
         self.sethdg = 0
         self.setairspeed = 0
@@ -83,6 +85,8 @@ class QPrimaryFlightDisplay(WidgetClass):
 
         self.redalert = "",
         self.amberalarm = "",
+
+        self.blink_obj_on = True # 控制闪烁控件当前是否亮，这个应该由timer触发
 
         if WidgetClass == QOpenGLWidget:
             self.setAutoFillBackground(False)
@@ -137,6 +141,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.err3.setJoinStyle(Qt.RoundJoin)
         self.err3.setCapStyle(Qt.RoundCap)
         self.pst = QColor("#27ae60") # 绿色
+        self.green = self.pst        # 绿色
 
         # 设置特殊颜色
         self.sky = QColor("#00a3bc")
@@ -447,8 +452,20 @@ class QPrimaryFlightDisplay(WidgetClass):
             return
         hd = -radians(self.heading)
         hdg = self.heading
+        tr = -radians(self.trkhdg) - hd
         trk = self.trkhdg
+        sethd = -radians(self.sethdg) - hd
+        sethdg = self.sethdg
+        hdg = hdg % 360
+        trk = trk % 360
+        sethdg = sethdg % 360
+        if hdg == 0: hdg = 360
+        if trk == 0: trk = 360
+        if sethdg == 0: sethdg = 360
         x = min(4 * w / 16, 4 * h / 16)
+
+        cx = w / 2
+        cy = 17 * h / 16
 
         # 罗盘背景
         painter.resetTransform()
@@ -472,7 +489,7 @@ class QPrimaryFlightDisplay(WidgetClass):
                         t = "S"
                     elif i == 54:
                         t = "W"
-                    painter.drawText(QRectF(-20 * s, -x + 15 * s, 40 * s, 40 * s), Qt.AlignCenter | Qt.AlignTop, t)
+                    painter.drawText(QRectF(-20 * s, -x + 10 * s, 40 * s, 40 * s), Qt.AlignCenter | Qt.AlignTop, t)
                 painter.drawLine(QLineF(0, -x, 0, -x + 15 * s))
             elif i == 9 or i == 27 or i == 45 or i == 63:
                 painter.drawLine(QLineF(0, -x, 0, -x + 30 * s))
@@ -481,25 +498,48 @@ class QPrimaryFlightDisplay(WidgetClass):
                 painter.drawLine(QLineF(0, -x, 0, -x + 7 * s))
             painter.resetTransform()
 
+        tr = (tr + pi) % (2 * pi) - pi
+        sethd = (sethd + pi) % (2 * pi) - pi
+
+        def heading_arrow(color, angle, width):
+            painter.save()
+            trans = QTransform()
+            trans.translate(cx, cy)
+            trans.rotateRadians(-angle)
+            painter.setTransform(trans)
+            painter.setBrush(self.black)
+            painter.setPen(color)
+            painter.drawLine(QLineF(0, -x, 0, x))
+            painter.drawPolygon([QPointF(-width * s, -x + 17 * s), QPointF(0, -x + 2 * s), QPointF(width * s, -x + 17 * s)])
+            painter.restore()
+
         # trk 箭头
-        trans = QTransform()
-        trans.translate(w / 2, 17 * h / 16)
-        trans.rotateRadians(-degrees(trk))
-        painter.setTransform(trans)
-        painter.setBrush(self.black)
-        painter.setPen(self.blue)
-        painter.drawLine(QLineF(w / 2, 17 * h / 16 - x, w / 2, 17 * h / 16 + x))
-        painter.drawPolygon([QPointF(w / 2 - 7 * s, 17 * h / 16 - x + 17 * s), QPointF(w / 2, 17 * h / 16 - x + 2 * s), QPointF(w / 2 + 7 * s, 17 * h / 16 - x + 17 * s)])
-        painter.resetTransform()
+        if abs(tr) <= 1.22173: # 70度大概
+            heading_arrow(self.green, tr, 9)
+        else:                  # 超过70度就闪烁且靠边
+            if self.blink_obj_on:
+                tr = 1.22173 * tr / abs(tr)
+                heading_arrow(self.green, tr, 9)
 
-        # 机头方向HDG的黄色箭头
+        # sethdg 箭头
+        if abs(sethd) <= 1.22173: # 70度大概
+            heading_arrow(self.blue, sethd, 5)
+        else:                     # 超过70度就闪烁且靠边
+            if self.blink_obj_on:
+                sethd = 1.22173 * sethd / abs(sethd)
+                heading_arrow(self.blue, sethd, 5)
+
+        # 机头方向HDG的黄色线条
         painter.setPen(self.yellow)
-        painter.drawLine(QLineF(w / 2, 17 * h / 16 - x, w / 2, 17 * h / 16 + x))
-        painter.drawPolygon([QPointF(w / 2 - 7 * s, 17 * h / 16 - x + 17 * s), QPointF(w / 2, 17 * h / 16 - x + 2 * s), QPointF(w / 2 + 7 * s, 17 * h / 16 - x + 17 * s)])
+        hdgx = x
+        painter.setBrush(self.black)
+        painter.drawLine(QLineF(cx, cy - hdgx - 15 * s, cx, cy - hdgx))
+        painter.drawLine(QLineF(cx - 5 * s, cy - hdgx - 10 * s, cx + 5 * s, cy - hdgx - 10 * s))
 
+        # hdg 字
         text_str = f"{hdg:05.1f}"
-        x = w / 2 + 20 * s
-        y = h - 10
+        x = w / 2 - 25 * s
+        y = h - 60 * s
         fm = painter.fontMetrics()
         text_width = fm.horizontalAdvance(text_str) # 文字宽度
         text_height = fm.height()                   # 文字高度
@@ -512,9 +552,26 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setPen(self.fg)
         painter.drawText(x, y, text_str)
 
+        # trk 字
         text_str = f"{trk:05.1f}"
         x = w / 2 - 70 * s
-        y = h - 10
+        y = h - 20 * s
+        fm = painter.fontMetrics()
+        text_width = fm.horizontalAdvance(text_str) # 文字宽度
+        text_height = fm.height()                   # 文字高度
+        text_ascent = fm.ascent()                   # 基线到顶部的距离
+        padding = 2
+        bg_rect = QRectF(x - 2, y - text_ascent - 2, text_width + 2 * padding, text_height + 2 * padding)
+        painter.setPen(self.green)
+        painter.setBrush(self.black)
+        painter.drawRect(bg_rect)
+        painter.setPen(self.fg)
+        painter.drawText(x, y, text_str)
+
+        # sethdg 字
+        text_str = f"{sethdg:05.1f}"
+        x = w / 2 + 20 * s
+        y = h - 20 * s
         fm = painter.fontMetrics()
         text_width = fm.horizontalAdvance(text_str) # 文字宽度
         text_height = fm.height()                   # 文字高度

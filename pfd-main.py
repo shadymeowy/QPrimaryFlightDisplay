@@ -15,12 +15,15 @@ import time
 import math
 import copy
 
+zoom = 0.5
+FPS = 60
+
 log.info("环境载入完成，开始初始化。")
 timestart = time.time()
 
 # 主程序逻辑
 app = QApplication(sys.argv)
-pfd = QPrimaryFlightDisplay()
+pfd = QPrimaryFlightDisplay(zoom=zoom)
 
 # 全局参数初始化
 current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法判断类型
@@ -237,6 +240,8 @@ def sync_and_refresh():
     pfd.text_southwest = current_params["text_southwest"]
     pfd.text_southeast = current_params["text_southeast"]
 
+    pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
+
     # --- 7. 更新绘制 ---
     pfd.update()
 
@@ -246,7 +251,7 @@ pfd.show()
 # 刷新pfd
 timer = QTimer()
 timer.timeout.connect(sync_and_refresh)
-timer.start(1000 / 60) # 1000ms/60FPS
+timer.start(1000 / FPS) # 1000ms/FPS
 
 log.info(f"pfd 启动，耗时  {time.time() - timestart} 秒。")
 
