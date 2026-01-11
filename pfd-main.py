@@ -6,6 +6,15 @@
 # @Author:
 # @History:         2026-01-08		Modified to Event-Driven
 
+# 颜色定义：（一些为兼容空客风格是例外）
+# 红色严重警报
+# 琥珀色警报
+# 绿色指示或限制，或航迹方向
+# 黄色指针光标
+# 蓝色是设定游标
+# 粉色是目标
+#
+
 import sys
 from utils import *
 from PySide6.QtWidgets import QApplication
@@ -81,8 +90,6 @@ current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法�
     text_airspeed_bottom="ADIRS",       # 空速显示底部文本
     text_altitude_top="altitude(ft:m)", # 高度显示顶部文本
     text_altitude_bottom="ADIRS",       # 高度显示底部文本
-    text_southwest=".",                 # 西南方向文本（可能用于显示相关信息）
-    text_southeast=".",                 # 东南方向文本（可能用于显示相关信息）
 )
 
 last_params = copy.deepcopy(current_params)
@@ -264,8 +271,6 @@ def sync_and_refresh():
     pfd.text_airspeed_bottom = current_params["text_airspeed_bottom"]
     pfd.text_altitude_top = current_params["text_altitude_top"]
     pfd.text_altitude_bottom = current_params["text_altitude_bottom"]
-    pfd.text_southwest = current_params["text_southwest"]
-    pfd.text_southeast = current_params["text_southeast"]
 
     pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
 

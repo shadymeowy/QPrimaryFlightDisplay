@@ -51,20 +51,20 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.fdx = 0
         self.fdy = 0
 
-        self.trk_on = True
-        self.trkhdg = 0
-        self.trkpitch = 0
-        self.trkroll = 0
+        self.trk_on = True # TODO
+        self.trkhdg = 0    # TODO
+        self.trkpitch = 0  # TODO
+        self.trkroll = 0   # TODO
 
-        self.ls_on = True
-        self.loc = 0
-        self.gs = 0
+        self.ls_on = True # TODO
+        self.loc = 0      # TODO
+        self.gs = 0       # TODO
 
-        self.target_on = True
-        self.targethdg = 0
-        self.targetpitch = 0
+        self.target_on = True # TODO
+        self.targethdg = 0    # TODO
+        self.targetpitch = 0  # TODO
 
-        # 安全值(警报值, 红色) TODO
+        # 安全值(警报值, 红色)
         self.max_airspeed = 320
         self.min_airspeed = 40
         self.max_alt = 1640
@@ -72,7 +72,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.max_vs = 2500
         self.min_vs = -2500
 
-        # 警告值, 琥珀色 TODO
+        # 警告值, 琥珀色
         self.p_max_airspeed = 300
         self.p_min_airspeed = 60
         self.p_max_alt = 400
@@ -80,12 +80,10 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.p_max_vs = 1500
         self.p_min_vs = -1500
 
-        self.text_airspeed_top = "speed(kts:m/s)"
-        self.text_airspeed_bottom = "ADIRS"
-        self.text_altitude_top = "altitude(ft:m)"
-        self.text_altitude_bottom = "ADIRS"
-        self.text_southwest = "."
-        self.text_southeast = "."
+        self.text_airspeed_top = "speed(kts:m/s)" # TODO
+        self.text_airspeed_bottom = "ADIRS"       # TODO
+        self.text_altitude_top = "altitude(ft:m)" # TODO
+        self.text_altitude_bottom = "ADIRS"       # TODO
 
         self.redalert = "",
         self.amberalarm = "",
@@ -606,6 +604,53 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.bsbr)
         painter.setBrush(self.black)
 
+        # 琥珀色速度
+        pymax = yc - (self.p_max_airspeed - v) * r
+        if pymax > y1:
+            if pymax > y2: pymax = y2
+            self.draw_pfd_stripes(painter, x2 + 7 * s, x2, pymax, y1, 2 * r, 0.6, False, self.amber, self.amber)
+
+        pymin = yc - (self.p_min_airspeed - v) * r
+        if pymin < y2:
+            if pymin < y1: pymin = y1
+            self.draw_pfd_stripes(painter, x2 + 7 * s, x2, pymin, y2, 2 * r, 0.6, False, self.amber, self.amber)
+
+        # 红色速度
+        ymax = yc - (self.max_airspeed - v) * r
+        if ymax > y1:
+            if ymax > y2: ymax = y2
+            self.draw_pfd_alertband(painter, x2 + 10 * s, x2, ymax, y1, 2 * r, self.red)
+
+        ymin = yc - (self.min_airspeed - v) * r
+        if ymin < y2:
+            if ymin < y1: ymin = y1
+            self.draw_pfd_alertband(painter, x2 + 10 * s, x2, ymin, y2, 2 * r, self.red)
+
+        # 设定速度游标
+        painter.setPen(self.blue3)
+        painter.setBrush(self.blue)
+        yset = yc - (self.setairspeed - v) * r
+        if yset < y2 and yset > y1:
+            painter.drawPolygon([
+                QPointF(x2 * s, yset + 25 * s),
+                QPointF(x2 * s, yset - 25 * s),
+                QPointF(x2 - 15 * s, yset - 25 * s),
+                QPointF(x2, yset),
+                QPointF(x2 - 15 * s, yset + 25 * s),
+            ])
+
+        # 设定速度文本
+        painter.setBrush(self.black)
+        painter.drawPolygon([
+            QPointF(x1 - 20, yc - 25 * s),
+            QPointF(x1 - 20, yc - 55 * s),
+            QPointF(x2 - 33 * s, yc - 55 * s),
+            QPointF(x2 - 33 * s, yc - 25 * s),
+        ])
+        painter.setPen(self.fg3)
+        painter.setFont(self.font12)
+        painter.drawText(QRectF(x1 - 27, yc - 65 * s, x2 - 33 * s - x1 + 15, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(self.setairspeed, 2)))
+
         # 第二速度(一般是地速或者GPS速度)
         painter.drawPolygon([
             QPointF(x1 - 20, yc + 25 * s),
@@ -618,20 +663,33 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setFont(self.font12)
         painter.drawText(QRectF(x1 - 27, yc + 15 * s, x2 - 33 * s - x1 + 15, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(self.airspeed2, 2)))
 
-        # 空速
-        painter.save()
-        yellow_pen = QPen(self.yellow)
-        yellow_pen.setWidthF(5 * s)
-        painter.setPen(yellow_pen)
-        painter.setBrush(self.black)
-        painter.drawPolygon([
-            QPointF(x1 - 15, yc - 25 * s),
-            QPointF(x1 - 15, yc + 25 * s),
-            QPointF(x2 - 33 * s, yc + 25 * s),
-            QPointF(x2, yc),
-            QPointF(x2 - 33 * s, yc - 25 * s),
-        ])
-        painter.restore()
+        # 空速(主要)
+        def airspeedmainframe(color):
+            painter.save()
+            yellow_pen = QPen(color)
+            yellow_pen.setWidthF(5 * s)
+            painter.setPen(yellow_pen)
+            painter.setBrush(self.black)
+            painter.drawPolygon([
+                QPointF(x1 - 15, yc - 25 * s),
+                QPointF(x1 - 15, yc + 25 * s),
+                QPointF(x2 - 33 * s, yc + 25 * s),
+                QPointF(x2, yc),
+                QPointF(x2 - 33 * s, yc - 25 * s),
+            ])
+            painter.restore()
+
+        if self.blink_obj_on:
+            if v > self.max_airspeed or v < self.min_airspeed:
+                color = self.red
+            elif v > self.p_max_airspeed or v < self.p_min_airspeed:
+                color = self.amber
+            else:
+                color = self.yellow
+        else:
+            color = self.yellow
+        airspeedmainframe(color)
+
         painter.setBrush(self.bsbr)
         painter.setFont(self.font20)
         painter.drawText(QRectF(x1 - 25, yc - 25 * s, x2 - 33 * s - x1 + 20, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
@@ -698,10 +756,14 @@ class QPrimaryFlightDisplay(WidgetClass):
                     elif i == 54:
                         t = "W"
                     painter.drawText(QRectF(-20 * s, -x + 10 * s, 40 * s, 40 * s), Qt.AlignCenter | Qt.AlignTop, t)
+                    painter.setPen(self.fg3)
+                    painter.drawLine(QLineF(0, -x, 0, -x + 15 * s))
+                    painter.setPen(self.fg)
                 painter.drawLine(QLineF(0, -x, 0, -x + 15 * s))
             elif i == 9 or i == 27 or i == 45 or i == 63:
-                painter.drawLine(QLineF(0, -x, 0, -x + 30 * s))
                 painter.setPen(self.fg3)
+                painter.drawLine(QLineF(0, -x, 0, -x + 25 * s))
+                painter.setPen(self.fg)
             else:
                 painter.drawLine(QLineF(0, -x, 0, -x + 7 * s))
             painter.resetTransform()
