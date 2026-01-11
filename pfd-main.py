@@ -34,62 +34,60 @@ timestart = time.time()
 app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay(zoom=zoom)
 
-# 全局参数初始化
-current_params = TypedPrefixDict(       # 点零不能省略,否则Python无法判断类型
-                                        ###### AIS
-    roll=0.0,                           # 姿态滚转
-    pitch=0.0,                          # 姿态俯仰
-    heading=0.0,                        # 姿态朝向
-    skipskid=0.0,                       # 姿态侧滑
-    airspeed=10.0,                      # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
-    alt=0.0,                            # 海压高度
-    vspeed=0.0,                         # 垂直升降率
-    trunrate=0.0,                       # 转弯速度
-    airspeedtrend=0.0,                  # 速度趋势
-                                        ###### 飞行报警信息任意文本
-    redalert="",                        # 红色警报信息
-    amberalarm="",                      # 琥珀色警报信息
-                                        ###### AP指示
-    sethdg=0.0,                         # 自动驾驶AP航向
-    setairspeed=0.0,                    # 自动油门AP速度
-    setvspeed=0.0,                      # 自动驾驶AP垂直速度
-    setalt=0.0,                         # 自动驾驶AP高度保持高度
-                                        ###### 目标设定
-    target_on=1,                        # 是否开启目标指示显示叠加到PFD上
-    targethdg=0.0,                      # 目标方向指示值
-    targetpitch=0.0,                    # 目标俯仰角度指示值
-                                        ###### fd飞行指引
-    fd_on=1,                            # 是否开启飞行指引（FD）显示
-    fdx=0.0,                            # 飞行指引指令的X轴
-    fdy=0.0,                            # 飞行指引指令的Y轴
-                                        ###### trk
-    trk_on=1,                           # 是否开启航迹（TRK）显示
-    trkhdg=0.0,                         # 航迹航向
-    trkpitch=0.0,                       # 航迹俯仰
-    trkroll=0.0,                        # 航迹滚转
-                                        ###### 着陆系统ILS
-    ls_on=1,                            # 是否开启着陆系统（LS）显示
-    loc=0.0,                            # 航向道（LOC）偏移
-    gs=0.0,                             # 下滑道（GS）偏移
-                                        ###### 警报值，标识或警报最大可用参数，红色
-    max_airspeed=320.0,                 # 最大允许空速，超过将触发红色警报
-    min_airspeed=40.0,                  # 最小允许空速，低于将触发红色警报
-    max_alt=1640.0,                     # 最大允许高度，超过将触发红色警报
-    min_alt=30.0,                       # 最小允许高度，低于将触发红色警报
-    max_vs=2500.0,                      # 最大允许垂直速度，超过将触发红色警报
-    min_vs=-2500.0,                     # 最小允许垂直速度，低于将触发红色警报
-                                        ###### 保护值，琥珀色警告
-    p_max_airspeed=300.0,               # 空速接近最大允许值，触发琥珀色警告
-    p_min_airspeed=60.0,                # 空速接近最小允许值，触发琥珀色警告
-    p_max_alt=400.0,                    # 高度接近最大允许值，触发琥珀色警告
-    p_min_alt=90.0,                     # 高度接近最小允许值，触发琥珀色警告
-    p_max_vs=1500.0,                    # 垂直速度接近最大允许值，触发琥珀色警告
-    p_min_vs=-1500.0,                   # 垂直速度接近最小允许值，触发琥珀色警告
-                                        ###### 字符型文本提示
-    text_airspeed_top="speed(kts:m/s)", # 空速显示顶部文本
-    text_airspeed_bottom="ADIRS",       # 空速显示底部文本
-    text_altitude_top="altitude(ft:m)", # 高度显示顶部文本
-    text_altitude_bottom="ADIRS",       # 高度显示底部文本
+# 全局参数初始化，同时也是可用指令列表
+current_params = TypedPrefixDict(                            # 点零不能省略,否则Python无法判断类型
+                                                             ###### AIS
+    roll=0.0,                                                # 姿态滚转
+    pitch=0.0,                                               # 姿态俯仰
+    heading=0.0,                                             # 姿态朝向
+    skipskid=0.0,                                            # 姿态侧滑
+    airspeed=10.0,                                           # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
+    alt=0.0,                                                 # 海压高度
+    vspeed=0.0,                                              # 垂直升降率
+    trunrate=0.0,                                            # 转弯速度
+    airspeedtrend=0.0,                                       # 速度趋势
+                                                             ###### 飞行报警信息任意文本
+    redalert="",                                             # 红色警报信息
+    amberalarm="",                                           # 琥珀色警报信息
+                                                             ###### AP指示
+    sethdg=0.0,                                              # 自动驾驶AP航向
+    setairspeed=0.0,                                         # 自动油门AP速度
+    setvspeed=0.0,                                           # 自动驾驶AP垂直速度
+    setalt=0.0,                                              # 自动驾驶AP高度保持高度
+                                                             ###### 目标设定
+    target_on=1,                                             # 是否开启目标指示显示叠加到PFD上
+    targethdg=0.0,                                           # 目标方向指示值
+    targetpitch=0.0,                                         # 目标俯仰角度指示值
+                                                             ###### fd飞行指引
+    fd_on=1,                                                 # 是否开启飞行指引（FD）显示
+    fdx=0.0,                                                 # 飞行指引指令的X轴
+    fdy=0.0,                                                 # 飞行指引指令的Y轴
+                                                             ###### trk
+    trk_on=1,                                                # 是否开启航迹（TRK）显示
+    trkhdg=0.0,                                              # 航迹航向
+    trkpitch=0.0,                                            # 航迹俯仰
+    trkroll=0.0,                                             # 航迹滚转
+                                                             ###### 着陆系统ILS
+    ls_on=1,                                                 # 是否开启着陆系统（LS）显示
+    loc=0.0,                                                 # 航向道（LOC）偏移
+    gs=0.0,                                                  # 下滑道（GS）偏移
+                                                             ###### 警报值，标识或警报最大可用参数，红色
+    max_airspeed=320.0,                                      # 最大允许空速，超过将触发红色警报
+    min_airspeed=40.0,                                       # 最小允许空速，低于将触发红色警报
+    max_alt=1640.0,                                          # 最大允许高度，超过将触发红色警报
+    min_alt=30.0,                                            # 最小允许高度，低于将触发红色警报
+    max_vs=2500.0,                                           # 最大允许垂直速度，超过将触发红色警报
+    min_vs=-2500.0,                                          # 最小允许垂直速度，低于将触发红色警报
+                                                             ###### 保护值，琥珀色警告
+    p_max_airspeed=300.0,                                    # 空速接近最大允许值，触发琥珀色警告
+    p_min_airspeed=60.0,                                     # 空速接近最小允许值，触发琥珀色警告
+    p_max_alt=400.0,                                         # 高度接近最大允许值，触发琥珀色警告
+    p_min_alt=90.0,                                          # 高度接近最小允许值，触发琥珀色警告
+    p_max_vs=1500.0,                                         # 垂直速度接近最大允许值，触发琥珀色警告
+    p_min_vs=-1500.0,                                        # 垂直速度接近最小允许值，触发琥珀色警告
+                                                             ###### 字符型文本提示
+    text_northwest="SPD(kts:m/s) ALT(ft:m)\nADIRS & GPS",    # 空速显示顶部文本
+    text_northeast="SPEED - ALT(GS) - HDG(LOC)\nAP 1+2 NET", # 高度显示顶部文本
 )
 
 last_params = copy.deepcopy(current_params)
@@ -246,8 +244,12 @@ def sync_and_refresh():
     pfd.target_on = current_params["target_on"]
 
     # 警告状态
-    pfd.redalert = current_params["redalert"] if current_params["redalert"] not in ["noalarm", "noalert"] else ""
-    pfd.amberalarm = current_params["amberalarm"] if current_params["amberalarm"] not in ["noalarm", "noalert"] else ""
+    aa = current_params["redalert"].replace("_", " ")
+    bb = current_params["amberalarm"].replace("_", " ")
+    pfd.text_northwest = aa
+    pfd.text_northeast = bb
+    pfd.redalert = aa if aa not in ["noalarm", "noalert", " "] else ""
+    pfd.amberalarm = bb if bb not in ["noalarm", "noalert", " "] else ""
 
     # --- 5. 警报与保护值 ---
     pfd.max_vs = current_params["max_vs"]
@@ -267,10 +269,10 @@ def sync_and_refresh():
     pfd.p_min_vs = smooth_update("p_min_vs")
 
     # --- 6. 文本信息  ---
-    pfd.text_airspeed_top = current_params["text_airspeed_top"]
-    pfd.text_airspeed_bottom = current_params["text_airspeed_bottom"]
-    pfd.text_altitude_top = current_params["text_altitude_top"]
-    pfd.text_altitude_bottom = current_params["text_altitude_bottom"]
+    aa = current_params["text_northwest"].replace("_", " ")
+    bb = current_params["text_northeast"].replace("_", " ")
+    pfd.text_northwest = aa
+    pfd.text_northeast = bb
 
     pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
 

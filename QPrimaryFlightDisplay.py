@@ -80,10 +80,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.p_max_vs = 1500
         self.p_min_vs = -1500
 
-        self.text_airspeed_top = "speed(kts:m/s)" # TODO
-        self.text_airspeed_bottom = "ADIRS"       # TODO
-        self.text_altitude_top = "altitude(ft:m)" # TODO
-        self.text_altitude_bottom = "ADIRS"       # TODO
+        self.text_northwest = "NWTEXT"
+        self.text_northeast = "NETEXT"
 
         self.redalert = "",
         self.amberalarm = "",
@@ -188,6 +186,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.draw_vspeed()         # 垂直速度
         self.draw_altimeter()      # 高度计
         self.draw_status()         # 左右下角状态信息
+        self.draw_text_above()     # 左右上角的文本
         self.painter.end()
 
     # 绘制AIS圆角矩形外部遮罩
@@ -234,21 +233,17 @@ class QPrimaryFlightDisplay(WidgetClass):
         else:
             painter.setBrush(self.red)
         painter.setPen(self.fg)
+        painter.setFont(self.font20)
         rect = QRectF(w - 250 * s, h - 50 * s, 250 * s, 50 * s)
         painter.drawRect(rect)
-        painter.setFont(self.font16)
-        painter.setPen(self.fg)
         painter.drawText(rect, Qt.AlignCenter, f"{self.redalert}")
 
         if self.amberalarm == "":
             painter.setBrush(self.bsbr)
         else:
             painter.setBrush(self.amber)
-        painter.setPen(self.fg)
         rect = QRectF(0, h - 50 * s, 250 * s, 50 * s)
         painter.drawRect(rect)
-        painter.setFont(self.font16)
-        painter.setPen(self.fg)
         painter.drawText(rect, Qt.AlignCenter, f"{self.amberalarm}")
 
     # 垂直速度
@@ -1240,3 +1235,15 @@ class QPrimaryFlightDisplay(WidgetClass):
             painter.drawLine(QPointF(x, yc - gap), QPointF(x, yc + gap)) # x
             painter.drawLine(QPointF(xc - gap, y), QPointF(xc + gap, y)) # y
             painter.restore()
+
+    def draw_text_above(self):
+        painter = self.painter
+        w = self.geometry().width()
+        h = self.geometry().height()
+        painter.setPen(self.fg)
+        painter.setFont(self.font16)
+        pad_x = 10
+        pad_y = 5
+        text_area_w = w - (2 * pad_x)
+        painter.drawText(pad_x, pad_y, text_area_w, h, Qt.AlignLeft | Qt.AlignTop, self.text_northwest)
+        painter.drawText(pad_x, pad_y, text_area_w, h, Qt.AlignRight | Qt.AlignTop, self.text_northeast)
