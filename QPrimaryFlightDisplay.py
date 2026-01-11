@@ -317,7 +317,16 @@ class QPrimaryFlightDisplay(WidgetClass):
                 painter.drawLine(QPointF(x1, y_pos), QPointF(x1 + tick_len, y_pos))
 
         # 保护区域线
-        painter.setPen(QPen(self.green, 2 * s))
+        if self.blink_obj_on:
+            if v > self.max_vs or v < self.min_vs:
+                color = self.red
+            elif v > self.p_max_vs or v < self.p_min_vs:
+                color = self.amber
+            else:
+                color = self.green
+        else:
+            color = self.green
+        painter.setPen(QPen(color, 2 * s))
         y_pos = get_y_pos(self.p_max_vs)
         tick_len = 12 * s
         painter.drawLine(QPointF(x1, y_pos), QPointF(x1 + tick_len, y_pos))
@@ -380,6 +389,52 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.drawText(text_rect, Qt.AlignCenter, f"{abs(v)/100:.0f}")
         painter.restore()
 
+    # 速度高度的保护带风格: 条纹
+    def draw_pfd_stripes(self, painter, xl, xr, y_start, y_end, r, ratio, islineleft, color, bsbr):
+        if r <= 0:
+            return
+        painter.save()
+        painter.setPen(color)
+        painter.setBrush(bsbr)
+        width = xr - xl
+        block_height = r * ratio
+        current_y = y_start
+        if y_start < y_end: # 警告条向下
+            while current_y < y_end:
+                draw_h = min(block_height, y_end - current_y)
+                if draw_h > 0:
+                    painter.drawRect(QRectF(xl, current_y, width, draw_h))
+                current_y += r
+        else:               # 警告条向上
+            while current_y > y_end:
+                draw_h = max(block_height, y_end - current_y)
+                if draw_h > 0:
+                    painter.drawRect(QRectF(xl, current_y, width, draw_h))
+                current_y -= r
+        pen = painter.pen()
+        pen.setWidth(3 * self.scale)
+        painter.setPen(pen)
+        if y_start > y_end:
+            jiaozhun = +4 * self.scale
+        else:
+            jiaozhun = +self.scale
+
+        if islineleft == True:
+            painter.drawLine(QPointF(xl, y_start + jiaozhun), QPointF(xl, y_end))
+        else:
+            painter.drawLine(QPointF(xr, y_start + jiaozhun), QPointF(xr, y_end))
+        painter.restore()
+
+    # 速度高度的保护带风格: 实心
+    def draw_pfd_alertband(self, painter, xl, xr, y_start, y_end, r, color):
+        if r <= 0:
+            return
+        painter.save()
+        painter.setPen(color)
+        painter.setBrush(color)
+        painter.drawRect(QRectF(xl, y_start, xr - xl, y_end - y_start))
+        painter.restore()
+
     # 高度计
     def draw_altimeter(self):
         painter = self.painter
@@ -387,9 +442,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         h = self.geometry().height()
         s = self.scale
         v = self.alt
-        per = 70 * s
-        inc = 15
-        r = per / inc
+        per = 70 * s  # 大刻度长度
+        inc = 15      # 大刻度高度数值差
+        r = per / inc # 单位高度对应的像素
         x2 = 15 * w / 16 - 35 * s
         x1 = x2 - 90 * s
         y1 = h / 15 + 20 * s
@@ -422,7 +477,30 @@ class QPrimaryFlightDisplay(WidgetClass):
                 painter.drawLine(QLineF(x1, yc + pos + j / 5 * per, x1 + 8 * s, yc + pos + j / 5 * per))
         painter.restore()
         painter.setBrush(self.bsbr)
-        painter.setBrush(QColor("#000000"))
+        painter.setBrush(self.black)
+
+        # 琥珀色高度
+
+        pymax = yc - (self.p_max_alt - v) * r
+        if pymax > y1:
+            if pymax > y2: pymax = y2
+            self.draw_pfd_stripes(painter, x1 - 7 * s, x1, pymax, y1, 2 * r, 0.6, True, self.amber, self.amber)
+
+        pymin = yc - (self.p_min_alt - v) * r
+        if pymin < y2:
+            if pymin < y1: pymin = y1
+            self.draw_pfd_stripes(painter, x1 - 7 * s, x1, pymin, y2, 2 * r, 0.6, True, self.amber, self.amber)
+
+        # 红色高度
+        ymax = yc - (self.max_alt - v) * r
+        if ymax > y1:
+            if ymax > y2: ymax = y2
+            self.draw_pfd_alertband(painter, x1 - 10 * s, x1, ymax, y1, 2 * r, self.red)
+
+        ymin = yc - (self.min_alt - v) * r
+        if ymin < y2:
+            if ymin < y1: ymin = y1
+            self.draw_pfd_alertband(painter, x1 - 10 * s, x1, ymin, y2, 2 * r, self.red)
 
         # 米 单位高度框, 次要
         painter.drawPolygon([
@@ -436,19 +514,32 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.drawText(QRectF(x1 + 25 * s, yc + 15 * s, x2 - 13 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(self.alt2, 1)))
 
         # 英尺框(主要)
-        painter.save()
-        yellow_pen = QPen(self.yellow)
-        yellow_pen.setWidthF(5 * s)
-        painter.setPen(yellow_pen)
-        painter.setBrush(self.black)
-        painter.drawPolygon([
-            QPointF(x2 + 15 * s, yc - 25 * s),
-            QPointF(x2 + 15 * s, yc + 25 * s),
-            QPointF(x1 + 33 * s, yc + 25 * s),
-            QPointF(x1, yc),
-            QPointF(x1 + 33 * s, yc - 25 * s),
-        ])
-        painter.restore()
+        def inchmainframe(color):
+            painter.save()
+            yellow_pen = QPen(color)
+            yellow_pen.setWidthF(5 * s)
+            painter.setPen(yellow_pen)
+            painter.setBrush(self.black)
+            painter.drawPolygon([
+                QPointF(x2 + 15 * s, yc - 25 * s),
+                QPointF(x2 + 15 * s, yc + 25 * s),
+                QPointF(x1 + 33 * s, yc + 25 * s),
+                QPointF(x1, yc),
+                QPointF(x1 + 33 * s, yc - 25 * s),
+            ])
+            painter.restore()
+
+        if self.blink_obj_on:
+            if v > self.max_alt or v < self.min_alt:
+                color = self.red
+            elif v > self.p_max_alt or v < self.p_min_alt:
+                color = self.amber
+            else:
+                color = self.yellow
+        else:
+            color = self.yellow
+        inchmainframe(color)
+
         painter.setFont(self.font18)
         painter.drawText(QRectF(x1 + 25 * s, yc - 25 * s, x2 - 17 * s - x1, 50 * s), Qt.AlignVCenter | Qt.AlignRight, str(round(v)))
 
@@ -489,7 +580,7 @@ class QPrimaryFlightDisplay(WidgetClass):
                 painter.drawLine(QLineF(x2, yc + pos, x2 - 15 * s, yc + pos))
         painter.restore()
         painter.setBrush(self.bsbr)
-        painter.setBrush(QColor("#000000"))
+        painter.setBrush(self.black)
 
         # 第二速度(一般是地速或者GPS速度)
         painter.drawPolygon([

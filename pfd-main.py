@@ -15,7 +15,7 @@ import time
 import math
 import copy
 
-zoom = 0.5
+zoom = 1
 FPS = 60
 
 log.info("环境载入完成，开始初始化。")
@@ -114,6 +114,18 @@ anime_thrushold = dict( # 动画速度
                         # ls
     loc=0.01,
     gs=0.01,
+                        ###### 警报值，标识或警报最大可用参数，红色
+    max_airspeed=0.1,
+    min_airspeed=0.1,
+    max_alt=0.1,
+    min_alt=0.1,
+                        ###### 保护值，琥珀色警告
+    p_max_airspeed=0.1,
+    p_min_airspeed=0.1,
+    p_max_alt=0.1,
+    p_min_alt=0.1,
+    p_max_vs=0.05,
+    p_min_vs=0.05,
 )
 
 log.info(f"全局初始化完成，耗时  {time.time() - timestart} 秒。")
@@ -231,21 +243,21 @@ def sync_and_refresh():
     pfd.amberalarm = current_params["amberalarm"] if current_params["amberalarm"] not in ["noalarm", "noalert"] else ""
 
     # --- 5. 警报与保护值 ---
-    # 红色警报值
-    pfd.max_airspeed = current_params["max_airspeed"]
-    pfd.min_airspeed = current_params["min_airspeed"]
-    pfd.max_alt = current_params["max_alt"]
-    pfd.min_alt = current_params["min_alt"]
     pfd.max_vs = current_params["max_vs"]
     pfd.min_vs = current_params["min_vs"]
+    # 红色警报值
+    pfd.max_airspeed = smooth_update("max_airspeed")
+    pfd.min_airspeed = smooth_update("min_airspeed")
+    pfd.max_alt = smooth_update("max_alt")
+    pfd.min_alt = smooth_update("min_alt")
 
     # 琥珀色保护值
-    pfd.p_max_airspeed = current_params["p_max_airspeed"]
-    pfd.p_min_airspeed = current_params["p_min_airspeed"]
-    pfd.p_max_alt = current_params["p_max_alt"]
-    pfd.p_min_alt = current_params["p_min_alt"]
-    pfd.p_max_vs = current_params["p_max_vs"]
-    pfd.p_min_vs = current_params["p_min_vs"]
+    pfd.p_max_airspeed = smooth_update("p_max_airspeed")
+    pfd.p_min_airspeed = smooth_update("p_min_airspeed")
+    pfd.p_max_alt = smooth_update("p_max_alt")
+    pfd.p_min_alt = smooth_update("p_min_alt")
+    pfd.p_max_vs = smooth_update("p_max_vs")
+    pfd.p_min_vs = smooth_update("p_min_vs")
 
     # --- 6. 文本信息  ---
     pfd.text_airspeed_top = current_params["text_airspeed_top"]
