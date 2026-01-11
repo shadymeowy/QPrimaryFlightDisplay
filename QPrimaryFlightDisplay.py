@@ -507,8 +507,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         yset = yc - (self.setalt - v) * r
         if yset < y2 and yset > y1:
             painter.drawPolygon([
-                QPointF(x1 * s, yset + 25 * s),
-                QPointF(x1 * s, yset - 25 * s),
+                QPointF(x1, yset + 25 * s),
+                QPointF(x1, yset - 25 * s),
                 QPointF(x1 + 15 * s, yset - 25 * s),
                 QPointF(x1, yset),
                 QPointF(x1 + 15 * s, yset + 25 * s),
@@ -632,8 +632,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         yset = yc - (self.setairspeed - v) * r
         if yset < y2 and yset > y1:
             painter.drawPolygon([
-                QPointF(x2 * s, yset + 25 * s),
-                QPointF(x2 * s, yset - 25 * s),
+                QPointF(x2, yset + 25 * s),
+                QPointF(x2, yset - 25 * s),
                 QPointF(x2 - 15 * s, yset - 25 * s),
                 QPointF(x2, yset),
                 QPointF(x2 - 15 * s, yset + 25 * s),

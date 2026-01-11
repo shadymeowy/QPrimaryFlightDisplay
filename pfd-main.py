@@ -24,7 +24,7 @@ import time
 import math
 import copy
 
-zoom = 1
+zoom = 0.5
 FPS = 60
 
 log.info("环境载入完成，开始初始化。")
