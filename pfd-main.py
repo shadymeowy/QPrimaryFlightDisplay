@@ -6,15 +6,6 @@
 # @Author:
 # @History:         2026-01-08		Modified to Event-Driven
 
-# 颜色定义：（一些为兼容空客风格是例外）
-# 红色严重警报
-# 琥珀色警报
-# 绿色指示或限制，或航迹方向
-# 黄色指针光标
-# 蓝色是设定游标
-# 粉色是目标
-#
-
 import sys
 from utils import *
 from PySide6.QtWidgets import QApplication
@@ -23,6 +14,21 @@ from QPrimaryFlightDisplay import QPrimaryFlightDisplay
 import time
 import math
 import copy
+
+helptext = """帮助文档:
+           颜色定义：（一些为兼容空客风格是例外）
+                \033[91m红色\033[0m是严重警报
+                \033[33m琥珀色\033[0m是一般警报警报
+                \033[92m绿色\033[0m指示或限制，或航迹方向
+                \033[93m黄色\033[0m指针光标
+                \033[94m蓝色\033[0m是设定游标
+                \033[95m粉色\033[0m是目标
+
+           指令：参考下面的可用指令列表
+                 对于布尔输入0和1就行
+                 对于字符型输入两次下划线"__"相当于" "空格, 
+                 输入"\\n"相当于输入回车换行
+"""
 
 zoom = 0.5
 FPS = 60
@@ -34,7 +40,7 @@ timestart = time.time()
 app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay(zoom=zoom)
 
-# 全局参数初始化，同时也是可用指令列表
+# 全局参数初始化，同时也是可用指令列表 (任何一个键的名称不能包含连续的两个下划线"__"否则无法被指令选中!)
 current_params = TypedPrefixDict(                            # 点零不能省略,否则Python无法判断类型
                                                              ###### AIS
     roll=0.0,                                                # 姿态滚转
@@ -244,12 +250,8 @@ def sync_and_refresh():
     pfd.target_on = current_params["target_on"]
 
     # 警告状态
-    aa = current_params["redalert"].replace("_", " ")
-    bb = current_params["amberalarm"].replace("_", " ")
-    pfd.text_northwest = aa
-    pfd.text_northeast = bb
-    pfd.redalert = aa if aa not in ["noalarm", "noalert", " "] else ""
-    pfd.amberalarm = bb if bb not in ["noalarm", "noalert", " "] else ""
+    pfd.redalert = current_params["redalert"] if current_params["redalert"] not in ["noalarm", "noalert", " "] else ""
+    pfd.amberalarm = current_params["amberalarm"] if current_params["amberalarm"] not in ["noalarm", "noalert", " "] else ""
 
     # --- 5. 警报与保护值 ---
     pfd.max_vs = current_params["max_vs"]
@@ -269,10 +271,8 @@ def sync_and_refresh():
     pfd.p_min_vs = smooth_update("p_min_vs")
 
     # --- 6. 文本信息  ---
-    aa = current_params["text_northwest"].replace("_", " ")
-    bb = current_params["text_northeast"].replace("_", " ")
-    pfd.text_northwest = aa
-    pfd.text_northeast = bb
+    pfd.text_northwest = current_params["text_northwest"]
+    pfd.text_northeast = current_params["text_northeast"]
 
     pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
 
@@ -302,7 +302,12 @@ class ConsoleInputThread(QThread):
     def run(self):
         log.info("-" * 50)
         log.info("交互模式已启动 (事件驱动版)。")
-        log.info("输入 'roll 30' 即可立即刷新界面。输入 'exit' 退出程序")
+        log.info("例如输入 'roll 30' 即可立即刷新界面使得滚转达到30度。")
+        log.info("输入 'exit' 退出程序")
+        log.info("-" * 50)
+        log.info(helptext)
+        log.info(current_params.keys())
+        log.info("更详细的参数解说请参考文档")
         log.info("-" * 50)
 
         while True:
@@ -342,7 +347,7 @@ def handle_command_and_refresh(user_input):
             return
 
         cmd = parts[0].lower()
-        val = parts[1]
+        val = parts[1].replace("__", " ").replace("\\n", "\n")
         current_params[cmd] = val # TypedPrefixDict会自动匹配类型并转格式
         log.info(f"Set {cmd} to {val}")
     except KeyError:
