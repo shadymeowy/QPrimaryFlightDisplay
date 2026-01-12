@@ -1,7 +1,7 @@
 import os
 import sys
 
-from math import cos, radians, tan, pi, sin, sqrt, degrees
+from math import cos, radians, tan, pi, sin, sqrt, degrees, fabs
 
 from PySide6.QtWidgets import *
 from PySide6.QtGui import *
@@ -25,6 +25,7 @@ class QPrimaryFlightDisplay(WidgetClass):
 
     def __init__(self, zoom=0.5, parent=None):
         super().__init__(parent)
+        self.ais_mask_on = True
         self.roll = 0
         self.pitch = 0
         self.heading = 0
@@ -204,35 +205,36 @@ class QPrimaryFlightDisplay(WidgetClass):
 
     # 绘制AIS圆角矩形外部遮罩
     def draw_rounded_mask(self):
-        s = self.scale
-        painter = self.painter
-        painter.save()
-        painter.resetTransform()
+        if self.ais_mask_on:
+            s = self.scale
+            painter = self.painter
+            painter.save()
+            painter.resetTransform()
 
-        w = self.width()
-        h = self.height()
+            w = self.width()
+            h = self.height()
 
-        x1 = w / 16 + 170 * s
-        y1 = 150 * s
-        x2 = 15 * w / 16 - 170 * s
-        y2 = h - 150 * s
+            x1 = w / 16 + 170 * s
+            y1 = 150 * s
+            x2 = 15 * w / 16 - 170 * s
+            y2 = h - 150 * s
 
-        # 计算中间圆角矩形的宽和高
-        rect_w = x2 - x1
-        rect_h = y2 - y1
+            # 计算中间圆角矩形的宽和高
+            rect_w = x2 - x1
+            rect_h = y2 - y1
 
-        # 圆角半径在这里设置 (单位: 像素)
-        radius = 20
+            # 圆角半径在这里设置 (单位: 像素)
+            radius = 20
 
-        path = QPainterPath()
-        path.addRect(0, 0, w, h)
-        path.addRoundedRect(x1, y1, rect_w, rect_h, radius, radius)
-        path.setFillRule(Qt.FillRule.OddEvenFill)
-        bg_color = self.bsbr
-        painter.setPen(Qt.PenStyle.NoPen) # 无边框
-        painter.setBrush(bg_color)
-        painter.drawPath(path)
-        painter.restore()
+            path = QPainterPath()
+            path.addRect(0, 0, w, h)
+            path.addRoundedRect(x1, y1, rect_w, rect_h, radius, radius)
+            path.setFillRule(Qt.FillRule.OddEvenFill)
+            bg_color = self.bsbr
+            painter.setPen(Qt.PenStyle.NoPen) # 无边框
+            painter.setBrush(bg_color)
+            painter.drawPath(path)
+            painter.restore()
 
     # 左右下角状态信息
     def draw_status(self):
@@ -922,7 +924,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             text = ""
             size = 0
             if is_major:               # 10度刻度：长线 + 文字
-                size = 40 * s + i * 5
+                size = 40 * s + i * 2
                 text = f"  {int(deg)}"
             elif is_medium:            # 5度刻度：中线 + 文字
                 size = 40 * s
@@ -1398,42 +1400,112 @@ class QPrimaryFlightDisplay(WidgetClass):
             painter.restore()
 
     def draw_trk(self):
-        painter = self.painter
-        w = self.geometry().width()
-        h = self.geometry().height()
-        s = self.scale
+        if self.trk_on:
+            painter = self.painter
+            w = self.geometry().width()
+            h = self.geometry().height()
+            s = self.scale
+            xc = w / 2
+            yc = h / 2
+            # 航向差 (Heading Difference)
+            diff_hdg_deg = self.trkhdg - self.heading
+            while diff_hdg_deg <= -180:
+                diff_hdg_deg += 360
+            while diff_hdg_deg > 180:
+                diff_hdg_deg -= 360
+            diff_hdg_rad = radians(diff_hdg_deg) # 方位差, 转为弧度, math只能用弧度
+                                                 # 俯仰差弧度
+            diff_pitch_rad = self.pitch - self.trkpitch
 
-        # 航向差
-        diff_hdg = self.trkhdg - self.heading
-        while diff_hdg <= -180:
-            diff_hdg += 360
-        while diff_hdg > 180:
-            diff_hdg -= 360
+            # pit_r=10*s # ais方法定义的一度是这么大
+            # roll_r=
 
-        diff_pitch_rad = self.pitch - self.trkpitch # 俯仰差
+            theta = -self.roll # 滚转角（弧度）
+            cos_t = cos(theta)
+            sin_t = sin(theta)
 
-        # 像素
-        px_per_deg_w = w / 60.0
-        x_pos = diff_hdg * px_per_deg_w
+            # 旋转矩阵计算（得到相对于屏幕横纵轴的“角度”分量）
+            # screen_ang_x: 这一点相对于屏幕中心在水平方向偏离了多少弧度
+            # screen_ang_y: 这一点相对于屏幕中心在垂直方向偏离了多少弧度
+            screen_ang_x = diff_hdg_rad * cos_t - diff_pitch_rad * sin_t
+            screen_ang_y = diff_hdg_rad * sin_t + diff_pitch_rad * cos_t
 
-        # 垂直   (10 * s) * (180 / pi)
-        px_per_rad_h = (10 * s) * 180 / pi
-        y_pos = diff_pitch_rad * px_per_rad_h
+            # ---------------------------
+            # 3. 将旋转后的角度转换为像素 (Apply Scaling)
+            # ---------------------------
+            # 分别应用 X轴 和 Y轴 的比例尺
 
-        painter.save()
-        painter.translate(w / 2, h / 2)
-        painter.rotate(degrees(-self.roll))
-        painter.translate(x_pos, y_pos)
-        painter.setPen(self.green3)
-        painter.setBrush(Qt.NoBrush) # 空心圆
+            # X轴比例: w / 60度 -> 转换为 像素/弧度
+            px_per_deg_w = w / 60.0
+            px_per_rad_w = px_per_deg_w * (180.0 / pi)
 
-        # 空客风格航迹小鸟
-        r = 10 * s                                                  # 圆圈半径
-        wing_len = 20 * s                                           # 圆边伸出
-        tail_len = 15 * s                                           # 圆顶伸出的
-        painter.drawEllipse(QPointF(0, 0), r, r)                    # 中间圆圈
-        painter.drawLine(QPointF(-r, 0), QPointF(-r - wing_len, 0)) # 左翼 (Left Wing) - 从圆左边向外
-        painter.drawLine(QPointF(r, 0), QPointF(r + wing_len, 0))   # 右翼 (Right Wing) - 从圆右边向外
-        painter.drawLine(QPointF(0, -r), QPointF(0, -r - tail_len)) # 垂直尾翼 (Vertical Tail) - 从圆顶向上
+            # Y轴比例: 10*s 像素/度 -> 转换为 像素/弧度
+            px_per_rad_h = (10 * s) * 180.0 / pi
 
-        painter.restore()
+            # 计算理论上的像素偏移量
+            unclamped_x_offset = screen_ang_x * px_per_rad_w
+            unclamped_y_offset = screen_ang_y * px_per_rad_h
+
+            # ---------------------------
+            # 4. 向量限位 (Vector Scaling / Ray Casting)
+            # ---------------------------
+            # 现在我们有了一个正确的像素向量 (unclamped_x_offset, unclamped_y_offset)
+            # 接下来做限位，确保它仅仅是缩短，而不改变方向
+
+            # 定义边界框 (绝对坐标)
+            box_x1 = w / 16 + 170 * s
+            box_y1 = 150 * s
+            box_x2 = 15 * w / 16 - 170 * s
+            box_y2 = h - 150 * s
+
+            # 计算边界相对于中心的距离
+            # 注意 Qt 坐标系 Y 向下为正
+            dist_to_left = box_x1 - xc   # 负数
+            dist_to_right = box_x2 - xc  # 正数
+            dist_to_top = box_y1 - yc    # 负数 (因为顶部y坐标小)
+            dist_to_bottom = box_y2 - yc # 正数
+
+            scale_factor = 1.0
+
+            # X轴限位检查
+            if unclamped_x_offset > 1e-6:    # 向右
+                if unclamped_x_offset > dist_to_right:
+                    scale_factor = min(scale_factor, dist_to_right / unclamped_x_offset)
+            elif unclamped_x_offset < -1e-6: # 向左
+                if unclamped_x_offset < dist_to_left:
+                    scale_factor = min(scale_factor, dist_to_left / unclamped_x_offset)
+
+            # Y轴限位检查
+            if unclamped_y_offset > 1e-6:    # 向下
+                if unclamped_y_offset > dist_to_bottom:
+                    scale_factor = min(scale_factor, dist_to_bottom / unclamped_y_offset)
+            elif unclamped_y_offset < -1e-6: # 向上
+                if unclamped_y_offset < dist_to_top:
+                    scale_factor = min(scale_factor, dist_to_top / unclamped_y_offset)
+
+            # 应用缩放
+            final_x = xc + unclamped_x_offset * scale_factor
+            final_y = yc + unclamped_y_offset * scale_factor
+
+            # ---------------------------
+            # 5. 绘制
+            # ---------------------------
+            painter.save()
+            painter.translate(final_x, final_y)
+
+            # 如果需要小鸟随飞机滚转而倾斜（通常PFD是这样的），取消下面注释：
+            # painter.rotate(degrees(-self.roll))
+
+            painter.setPen(self.green3)
+            painter.setBrush(Qt.NoBrush)
+
+            r = 10 * s
+            wing_len = 20 * s
+            tail_len = 15 * s
+
+            painter.drawEllipse(QPointF(0, 0), r, r)
+            painter.drawLine(QPointF(-r, 0), QPointF(-r - wing_len, 0))
+            painter.drawLine(QPointF(r, 0), QPointF(r + wing_len, 0))
+            painter.drawLine(QPointF(0, -r), QPointF(0, -r - tail_len))
+
+            painter.restore()

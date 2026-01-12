@@ -42,13 +42,14 @@ pfd = QPrimaryFlightDisplay(zoom=zoom)
 
 # 全局参数初始化，同时也是可用指令列表 (任何一个键的名称不能包含连续的两个下划线"__"否则无法被指令选中!)
 current_params = TypedPrefixDict(                            # !!!!!!点零不能省略,否则Python无法判断类型!!!!!!
+    ais_mask_on=1,                                           # AIS遮罩,设为0相当于佳明风格
                                                              ###### AIS
     roll=0.0,                                                # 姿态滚转
     pitch=0.0,                                               # 姿态俯仰
     heading=0.0,                                             # 姿态朝向
     skipskid=0.0,                                            # 姿态侧滑
     airspeed=62.0,                                           # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
-    alt=50.0,                                                 # 海压高度
+    alt=50.0,                                                # 海压高度
     vspeed=0.0,                                              # 垂直升降率
     trunrate=0.0,                                            # 转弯速度
     airspeedtrend=0.0,                                       # 速度趋势
@@ -205,6 +206,7 @@ def sync_and_refresh():
 
     # --- 1. 姿态与导航 (平滑更新) ---
     # 基础姿态 (rad)
+    pfd.ais_mask_on = current_params['ais_mask_on']
     pfd.roll = smooth_update("roll")
     pfd.pitch = smooth_update("pitch")
     pfd.skipskid = smooth_update("skipskid")
