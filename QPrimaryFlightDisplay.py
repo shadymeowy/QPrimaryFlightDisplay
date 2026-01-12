@@ -55,9 +55,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.trkhdg = 0    # TODO
         self.trkpitch = 0  # TODO
 
-        self.ls_on = True # TODO
-        self.loc = 0      # TODO
-        self.gs = 0       # TODO
+        self.ls_on = True
+        self.loc = 0
+        self.gs = 0
 
         self.target_on = True # TODO
         self.targethdg = 0    # TODO
@@ -159,6 +159,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.blue = QColor("#04baf4")
         self.blue3 = QPen(self.blue, 3 * s)
         self.pink = QColor("#f60086")
+        self.pink3 = QPen(self.pink, 3 * s)
 
         # 设置不同字号的字体
         self.font10 = QFont("Arial", 10 * z)
@@ -195,6 +196,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.draw_vspeed()         # 垂直速度
         self.draw_altimeter()      # 高度计
         self.draw_status()         # 左右下角状态信息
+        self.draw_ils()            # ILS
         self.draw_text_above()     # 左右上角的文本
         self.painter.end()
 
@@ -634,12 +636,12 @@ class QPrimaryFlightDisplay(WidgetClass):
         pymax = yc - (self.p_max_airspeed - v) * r
         if pymax > y1:
             if pymax > y2: pymax = y2
-            self.draw_pfd_stripes(painter, x2 , x2+ 7 * s, pymax, y1, 2 * r, 0.5, False, self.amber, self.amber)
+            self.draw_pfd_stripes(painter, x2, x2 + 7 * s, pymax, y1, 2 * r, 0.5, False, self.amber, self.amber)
 
         pymin = yc - (self.p_min_airspeed - v) * r
         if pymin < y2:
             if pymin < y1: pymin = y1
-            self.draw_pfd_stripes(painter, x2 , x2+ 7 * s, pymin, y2, 2 * r, 0.5, False, self.amber, self.amber)
+            self.draw_pfd_stripes(painter, x2, x2 + 7 * s, pymin, y2, 2 * r, 0.5, False, self.amber, self.amber)
 
         # 红色速度
         ymax = yc - (self.max_airspeed - v) * r
@@ -1280,20 +1282,115 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.drawText(pad_x, pad_y, text_area_w, h, Qt.AlignRight | Qt.AlignTop, self.text_northeast)
 
     def draw_ils(self):
-        s = self.scale         # dpi放缩系数
-        painter = self.painter # 画笔
-        w = self.geometry().width()
-        h = self.geometry().height()
-        xc = w / 2
-        yc = h / 2
+        if self.ls_on:
+            s = self.scale         # dpi放缩系数
+            painter = self.painter # 画笔
+            w = self.geometry().width()
+            h = self.geometry().height()
+            xc = w / 2
+            yc = h / 2
 
-        # 边界限制
-        x1 = w / 16 + 180 * s
-        y1 = 160 * s
-        x2 = 15 * w / 16 - 180 * s
-        y2 = h - 160 * s
-        loc_high = 30 * s # 基准在下侧
-        gs_width = 30 * s # 基准在右侧
+            # 边界限制
+            x2 = 15 * w / 16 - 200 * s
+            y2 = h - 180 * s
+            loc_high = 30 * s # 基准在下侧
+            gs_width = 30 * s # 基准在右侧
 
-        loc = self.loc
-        gs = self.gs
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing)
+            bg_color = QColor(0, 0, 0, 128)
+            circle_color = self.fg
+            pointer_color = self.pink3
+
+            dot_spacing = 7 * w / 32 - 120 * s # 圆圈间距
+            dot_radius = 3 * s                 # 圆圈半径
+            diamond_size = 8 * s               # 菱形半径, 后面还要针对LOC和GS还额外添加一个拉伸
+
+            # LOC
+            loc_center_y = y2 + loc_high / 2 + 5 * s
+            loc_center_x = xc
+
+            # 背景矩形尺寸 (5个圆圈 + 边距)
+            loc_rect_w = (dot_spacing * 4) + (20 * s)
+            loc_rect_h = loc_high
+            loc_rect = QRectF(loc_center_x - loc_rect_w / 2, loc_center_y - loc_rect_h / 2, loc_rect_w, loc_rect_h)
+
+            # 绘制LOC背景
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(bg_color)
+            painter.drawRect(loc_rect)
+
+            # 绘制LOC刻度 (5个圆圈)
+            painter.setPen(QPen(circle_color, 2 * s))
+            painter.setBrush(Qt.NoBrush)
+
+            for i in range(-2, 3): # -2, -1, 0, 1, 2
+                cx = loc_center_x + (i * dot_spacing)
+                cy = loc_center_y
+                painter.drawEllipse(QPointF(cx, cy), dot_radius, dot_radius)
+
+            # LOC菱形
+            def loc(loc_val):
+                x_offset = loc_val * (2 * dot_spacing)
+                d_x = loc_center_x + x_offset
+                d_y = loc_center_y
+                loc_diamond = QPolygonF([QPointF(d_x, d_y - diamond_size), QPointF(d_x + diamond_size + 10 * s, d_y), QPointF(d_x, d_y + diamond_size), QPointF(d_x - diamond_size - 10 * s, d_y)])
+                painter.setPen(pointer_color)
+                painter.setBrush(Qt.NoBrush)
+                painter.drawPolygon(loc_diamond)
+
+            if self.loc >= 1. or self.loc <= -1.:
+                loc_val = max(-1., min(1., self.loc))
+                if self.blink_obj_on:
+                    loc(loc_val)
+            else:
+                loc(self.loc)
+
+            # GS
+            gs_center_x = x2 + gs_width / 2 + 5 * s
+            gs_center_y = yc
+
+            # 背景矩形
+            dot_spacing = 7 * h / 32 - 90 * s        # 圆圈间距
+            gs_rect_w = gs_width
+            gs_rect_h = (dot_spacing * 4) + (20 * s) # x2 = 15 * w / 16 - 170 * s
+            gs_rect = QRectF(gs_center_x - gs_rect_w / 2, gs_center_y - gs_rect_h / 2, gs_rect_w, gs_rect_h)
+
+            # 绘制GS背景
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(bg_color)
+            painter.drawRect(gs_rect)
+
+            # 绘制GS刻度 (5个圆圈)
+            painter.setPen(QPen(circle_color, 2 * s))
+            painter.setBrush(Qt.NoBrush)
+
+            for i in range(-2, 3):                   # -2, -1, 0, 1, 2
+                gx = gs_center_x
+                gy = gs_center_y - (i * dot_spacing) # 注意：屏幕坐标Y向下为正，所以向上偏移要减
+                painter.drawEllipse(QPointF(gx, gy), dot_radius, dot_radius)
+
+            # 绘制GS菱形
+            def gs(gs_val):
+                y_offset = gs_val * (2 * dot_spacing)
+                d_gx = gs_center_x
+                d_gy = gs_center_y - y_offset # 负号因为屏幕坐标系Y向下
+
+                gs_diamond = QPolygonF(
+                    [QPointF(d_gx, d_gy - diamond_size - 10 * s),
+                     QPointF(d_gx + diamond_size, d_gy),
+                     QPointF(d_gx, d_gy + diamond_size + 10 * s),
+                     QPointF(d_gx - diamond_size, d_gy)])
+
+                painter.setPen(pointer_color)
+                painter.setBrush(Qt.NoBrush)
+                painter.drawPolygon(gs_diamond)
+
+            if self.gs >= 1. or self.gs <= -1.:
+                gs_val = max(-1., min(1., self.gs))
+                if self.blink_obj_on:
+                    gs(gs_val)
+            else:
+                gs(self.gs)
+
+            painter.restore()
