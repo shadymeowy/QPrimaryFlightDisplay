@@ -99,6 +99,8 @@ current_params = TypedPrefixDict(                            # !!!!!!点零不�
                                                              ###### 字符型文本提示
     text_northwest="SPD(kts:m/s) ALT(ft:m)\nADIRS & GPS",    # 空速显示顶部文本
     text_northeast="SPEED - ALT(GS) - HDG(LOC)\nAP 1+2 NET", # 高度显示顶部文本
+    ais_amber_alarm="",                                      # AIS 中央警告琥珀色文字
+    ais_red_alert="",                                        # AIS 中央警报红色文字
 )
 
 last_params = copy.deepcopy(current_params)
@@ -285,6 +287,8 @@ def sync_and_refresh():
     pfd.ground_alt_green = current_params["ground_alt_green"]
     pfd.ground_alt_amber = current_params["ground_alt_amber"]
     pfd.ground_alt_red = current_params["ground_alt_red"]
+    pfd.ais_amber_alarm = current_params["ais_amber_alarm"]
+    pfd.ais_red_alert = current_params["ais_red_alert"]
 
     pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
 

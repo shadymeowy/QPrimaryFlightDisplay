@@ -89,6 +89,8 @@ class QPrimaryFlightDisplay(WidgetClass):
 
         self.text_northwest = "NWTEXT"
         self.text_northeast = "NETEXT"
+        self.ais_amber_alarm = ""
+        self.ais_red_alert = ""
 
         self.redalert = "",
         self.amberalarm = "",
@@ -201,6 +203,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.draw_ils()            # ILS
         self.draw_trk()            # trk小鸟
         self.draw_text_above()     # 左右上角的文本
+        self.draw_AIS_alarm_text() # AIS中央警报文字
         self.painter.end()
 
     # 绘制AIS圆角矩形外部遮罩
@@ -1407,105 +1410,72 @@ class QPrimaryFlightDisplay(WidgetClass):
             s = self.scale
             xc = w / 2
             yc = h / 2
-            # 航向差 (Heading Difference)
+
+            # 航向差
             diff_hdg_deg = self.trkhdg - self.heading
             while diff_hdg_deg <= -180:
                 diff_hdg_deg += 360
             while diff_hdg_deg > 180:
                 diff_hdg_deg -= 360
-            diff_hdg_rad = radians(diff_hdg_deg) # 方位差, 转为弧度, math只能用弧度
-                                                 # 俯仰差弧度
+            diff_hdg_rad = radians(diff_hdg_deg)
             diff_pitch_rad = self.pitch - self.trkpitch
+            diff_pitch_deg = degrees(diff_pitch_rad)
 
-            # pit_r=10*s # ais方法定义的一度是这么大
-            # roll_r=
+            pit_r = 10 * s  # ais方法定义的一度是这么大像素
+            roll_r = w / 60 # ais方法定义的一度方位是这么多像素
+            pity = pit_r * diff_pitch_deg
+            hdgx = diff_hdg_deg * roll_r
 
-            theta = -self.roll # 滚转角（弧度）
+            theta = -self.roll
             cos_t = cos(theta)
             sin_t = sin(theta)
 
-            # 旋转矩阵计算（得到相对于屏幕横纵轴的“角度”分量）
-            # screen_ang_x: 这一点相对于屏幕中心在水平方向偏离了多少弧度
-            # screen_ang_y: 这一点相对于屏幕中心在垂直方向偏离了多少弧度
-            screen_ang_x = diff_hdg_rad * cos_t - diff_pitch_rad * sin_t
-            screen_ang_y = diff_hdg_rad * sin_t + diff_pitch_rad * cos_t
+            # 旋转矩阵
+            screen_ang_x = hdgx * cos_t - pity * sin_t + xc
+            screen_ang_y = hdgx * sin_t + pity * cos_t + yc
 
-            # ---------------------------
-            # 3. 将旋转后的角度转换为像素 (Apply Scaling)
-            # ---------------------------
-            # 分别应用 X轴 和 Y轴 的比例尺
-
-            # X轴比例: w / 60度 -> 转换为 像素/弧度
-            px_per_deg_w = w / 60.0
-            px_per_rad_w = px_per_deg_w * (180.0 / pi)
-
-            # Y轴比例: 10*s 像素/度 -> 转换为 像素/弧度
-            px_per_rad_h = (10 * s) * 180.0 / pi
-
-            # 计算理论上的像素偏移量
-            unclamped_x_offset = screen_ang_x * px_per_rad_w
-            unclamped_y_offset = screen_ang_y * px_per_rad_h
-
-            # ---------------------------
-            # 4. 向量限位 (Vector Scaling / Ray Casting)
-            # ---------------------------
-            # 现在我们有了一个正确的像素向量 (unclamped_x_offset, unclamped_y_offset)
-            # 接下来做限位，确保它仅仅是缩短，而不改变方向
-
-            # 定义边界框 (绝对坐标)
+            # 定义边界框 mask 处的定义
             box_x1 = w / 16 + 170 * s
             box_y1 = 150 * s
             box_x2 = 15 * w / 16 - 170 * s
             box_y2 = h - 150 * s
 
-            # 计算边界相对于中心的距离
-            # 注意 Qt 坐标系 Y 向下为正
-            dist_to_left = box_x1 - xc   # 负数
-            dist_to_right = box_x2 - xc  # 正数
-            dist_to_top = box_y1 - yc    # 负数 (因为顶部y坐标小)
-            dist_to_bottom = box_y2 - yc # 正数
-
-            scale_factor = 1.0
-
-            # X轴限位检查
-            if unclamped_x_offset > 1e-6:    # 向右
-                if unclamped_x_offset > dist_to_right:
-                    scale_factor = min(scale_factor, dist_to_right / unclamped_x_offset)
-            elif unclamped_x_offset < -1e-6: # 向左
-                if unclamped_x_offset < dist_to_left:
-                    scale_factor = min(scale_factor, dist_to_left / unclamped_x_offset)
-
-            # Y轴限位检查
-            if unclamped_y_offset > 1e-6:    # 向下
-                if unclamped_y_offset > dist_to_bottom:
-                    scale_factor = min(scale_factor, dist_to_bottom / unclamped_y_offset)
-            elif unclamped_y_offset < -1e-6: # 向上
-                if unclamped_y_offset < dist_to_top:
-                    scale_factor = min(scale_factor, dist_to_top / unclamped_y_offset)
-
-            # 应用缩放
-            final_x = xc + unclamped_x_offset * scale_factor
-            final_y = yc + unclamped_y_offset * scale_factor
-
-            # ---------------------------
-            # 5. 绘制
-            # ---------------------------
             painter.save()
-            painter.translate(final_x, final_y)
+            # trk相对于head方向在ais内
+            if box_x1 <= screen_ang_x <= box_x2 and box_y1 <= screen_ang_y <= box_y2:
+                painter.translate(screen_ang_x, screen_ang_y)
+                painter.setPen(self.green3)
+                painter.setBrush(Qt.NoBrush)
+                r = 10 * s
+                wing_len = 20 * s
+                tail_len = 15 * s
+                painter.drawEllipse(QPointF(0, 0), r, r)
+                painter.drawLine(QPointF(-r, 0), QPointF(-r - wing_len, 0))
+                painter.drawLine(QPointF(r, 0), QPointF(r + wing_len, 0))
+                painter.drawLine(QPointF(0, -r), QPointF(0, -r - tail_len))
+            # 如果trk相对于head方向离谱到出了ais区域框了,那直接不打印了, 此时要么是飞机设置有误,要么麻烦大了
+            else:
+                painter.setPen(self.amber)
+                painter.setFont(self.font26)
+                painter.drawText(QRectF(w / 2 - 150 * s, h / 2 - 55 * s, 300 * s, 50 * s), Qt.AlignVCenter | Qt.AlignCenter, "TRK OUT AIS")
+                pass
+            painter.restore()
 
-            # 如果需要小鸟随飞机滚转而倾斜（通常PFD是这样的），取消下面注释：
-            # painter.rotate(degrees(-self.roll))
+    def draw_AIS_alarm_text(self):
+        w = self.geometry().width()
+        h = self.geometry().height()
+        s = self.scale
+        painter = self.painter
+        if self.ais_amber_alarm != "":
+            painter.save()
+            painter.setPen(self.amber)
+            painter.setFont(self.font26)
+            painter.drawText(QRectF(w / 2 - 150 * s, h / 2 - 105 * s, 300 * s, 50 * s), Qt.AlignVCenter | Qt.AlignCenter, self.ais_amber_alarm)
+            painter.restore()
 
-            painter.setPen(self.green3)
-            painter.setBrush(Qt.NoBrush)
-
-            r = 10 * s
-            wing_len = 20 * s
-            tail_len = 15 * s
-
-            painter.drawEllipse(QPointF(0, 0), r, r)
-            painter.drawLine(QPointF(-r, 0), QPointF(-r - wing_len, 0))
-            painter.drawLine(QPointF(r, 0), QPointF(r + wing_len, 0))
-            painter.drawLine(QPointF(0, -r), QPointF(0, -r - tail_len))
-
+        if self.ais_red_alert != "":
+            painter.save()
+            painter.setPen(self.red)
+            painter.setFont(self.font26)
+            painter.drawText(QRectF(w / 2 - 150 * s, h / 2 - 140 * s, 300 * s, 50 * s), Qt.AlignVCenter | Qt.AlignCenter, self.ais_red_alert)
             painter.restore()
