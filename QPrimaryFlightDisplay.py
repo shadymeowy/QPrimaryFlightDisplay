@@ -45,7 +45,6 @@ class QPrimaryFlightDisplay(WidgetClass):
 
         self.sethdg = 0
         self.setairspeed = 0
-        self.setvspeed = 0
         self.setalt = 0
 
         self.fd_on = True
