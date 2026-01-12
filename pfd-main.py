@@ -41,66 +41,66 @@ app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay(zoom=zoom)
 
 # 全局参数初始化，同时也是可用指令列表 (任何一个键的名称不能包含连续的两个下划线"__"否则无法被指令选中!)
-current_params = TypedPrefixDict(                            # !!!!!!点零不能省略,否则Python无法判断类型!!!!!!
-    ais_mask_on=1,                                           # AIS遮罩,设为0相当于佳明风格
-                                                             ###### AIS
-    roll=0.0,                                                # 姿态滚转
-    pitch=0.0,                                               # 姿态俯仰
-    heading=0.0,                                             # 姿态朝向
-    skipskid=0.0,                                            # 姿态侧滑
-    airspeed=62.0,                                           # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
-    alt=50.0,                                                # 海压高度
-    vspeed=0.0,                                              # 垂直升降率
-    trunrate=0.0,                                            # 转弯速度
-    airspeedtrend=0.0,                                       # 速度趋势
-    ground_alt=0.0,                                          # 无线电高度
-    ground_alt_green=100,                                    # 无线电高度绿色高度, 从两倍的绿色高度开始显示地面无线电高度
-    ground_alt_amber=50,                                     # 无线电高度琥珀色高度
-    ground_alt_red=20,                                       # 无线电高度红色高度
-                                                             ###### 飞行报警信息任意文本
-    redalert="",                                             # 红色警报信息
-    amberalarm="",                                           # 琥珀色警报信息
-                                                             ###### AP指示
-    sethdg=0.0,                                              # 自动驾驶AP航向
-    setairspeed=0.0,                                         # 自动油门AP速度
-    setvspeed=0.0,                                           # 自动驾驶AP垂直速度
-    setalt=0.0,                                              # 自动驾驶AP高度保持高度
-                                                             ###### 目标设定
-    target_on=1,                                             # 是否开启目标指示显示叠加到PFD上
-    targethdg=0.0,                                           # 目标方向指示值
-    targetpitch=0.0,                                         # 目标俯仰角度指示值
-                                                             ###### fd飞行指引
-    fd_on=1,                                                 # 是否开启飞行指引（FD）显示
-    fdx=0.0,                                                 # 飞行指引指令的X轴
-    fdy=0.0,                                                 # 飞行指引指令的Y轴
-                                                             ###### trk
-    trk_on=1,                                                # 是否开启航迹（TRK）显示
-    trkhdg=0.0,                                              # 航迹航向
-    trkpitch=0.0,                                            # 航迹俯仰
-                                                             ###### 着陆系统ILS
-    ls_on=1,                                                 # 是否开启着陆系统（LS）显示
-    loc=0.0,                                                 # 航向道（LOC）偏移
-    gs=0.0,                                                  # 下滑道（GS）偏移
-                                                             ###### 警报值，标识或警报最大可用参数，红色
-    max_airspeed=320.0,                                      # 最大允许空速，超过将触发红色警报
-    min_airspeed=40.0,                                       # 最小允许空速，低于将触发红色警报
-    max_alt=1640.0,                                          # 最大允许高度，超过将触发红色警报
-    min_alt=30.0,                                            # 最小允许高度，低于将触发红色警报
-    max_vs=2500.0,                                           # 最大允许垂直速度，超过将触发红色警报
-    min_vs=-2500.0,                                          # 最小允许垂直速度，低于将触发红色警报
-                                                             ###### 保护值，琥珀色警告
-    p_max_airspeed=300.0,                                    # 空速接近最大允许值，触发琥珀色警告
-    p_min_airspeed=60.0,                                     # 空速接近最小允许值，触发琥珀色警告
-    p_max_alt=400.0,                                         # 高度接近最大允许值，触发琥珀色警告
-    p_min_alt=90.0,                                          # 高度接近最小允许值，触发琥珀色警告
-    p_max_vs=1500.0,                                         # 垂直速度接近最大允许值，触发琥珀色警告
-    p_min_vs=-1500.0,                                        # 垂直速度接近最小允许值，触发琥珀色警告
-    sf_airspeed=140.0,                                       # 等号提示速度, 比如用于襟翼速度提示,我们的pdf不需要太多速度,一个应该够了
-                                                             ###### 字符型文本提示
-    text_northwest="SPD(kts:m/s) ALT(ft:m)\nADIRS & GPS",    # 空速显示顶部文本
-    text_northeast="SPEED - ALT(GS) - HDG(LOC)\nAP 1+2 NET", # 高度显示顶部文本
-    ais_amber_alarm="",                                      # AIS 中央警告琥珀色文字
-    ais_red_alert="",                                        # AIS 中央警报红色文字
+current_params = TypedPrefixDict(                                 # !!!!!!点零不能省略,否则Python无法判断类型!!!!!!
+    ais_mask_on=1,                                                # AIS遮罩,设为0相当于佳明风格
+                                                                  ###### AIS
+    roll=0.0,                                                     # 姿态滚转
+    pitch=0.0,                                                    # 姿态俯仰
+    heading=0.0,                                                  # 姿态朝向
+    skipskid=0.0,                                                 # 姿态侧滑
+    airspeed=62.0,                                                # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
+    alt=50.0,                                                     # 海压高度
+    vspeed=0.0,                                                   # 垂直升降率
+    trunrate=0.0,                                                 # 转弯速度
+    airspeedtrend=0.0,                                            # 速度趋势
+    ground_alt=0.0,                                               # 无线电高度
+    ground_alt_green=100,                                         # 无线电高度绿色高度, 从两倍的绿色高度开始显示地面无线电高度
+    ground_alt_amber=50,                                          # 无线电高度琥珀色高度
+    ground_alt_red=20,                                            # 无线电高度红色高度
+                                                                  ###### 飞行报警信息任意文本
+    redalert="",                                                  # 红色警报信息
+    amberalarm="",                                                # 琥珀色警报信息
+                                                                  ###### AP指示
+    sethdg=0.0,                                                   # 自动驾驶AP航向
+    setairspeed=0.0,                                              # 自动油门AP速度
+    setvspeed=0.0,                                                # 自动驾驶AP垂直速度
+    setalt=0.0,                                                   # 自动驾驶AP高度保持高度
+                                                                  ###### 目标设定
+    target_on=1,                                                  # 是否开启目标指示显示叠加到PFD上
+    targethdg=0.0,                                                # 目标方向指示值
+    targetpitch=0.0,                                              # 目标俯仰角度指示值
+                                                                  ###### fd飞行指引
+    fd_on=1,                                                      # 是否开启飞行指引（FD）显示
+    fdx=0.0,                                                      # 飞行指引指令的X轴
+    fdy=0.0,                                                      # 飞行指引指令的Y轴
+                                                                  ###### trk
+    trk_on=1,                                                     # 是否开启航迹（TRK）显示
+    trkhdg=0.0,                                                   # 航迹航向
+    trkpitch=0.0,                                                 # 航迹俯仰
+                                                                  ###### 着陆系统ILS
+    ls_on=1,                                                      # 是否开启着陆系统（LS）显示
+    loc=0.0,                                                      # 航向道（LOC）偏移
+    gs=0.0,                                                       # 下滑道（GS）偏移
+                                                                  ###### 警报值，标识或警报最大可用参数，红色
+    max_airspeed=320.0,                                           # 最大允许空速，超过将触发红色警报
+    min_airspeed=40.0,                                            # 最小允许空速，低于将触发红色警报
+    max_alt=1640.0,                                               # 最大允许高度，超过将触发红色警报
+    min_alt=30.0,                                                 # 最小允许高度，低于将触发红色警报
+    max_vs=2500.0,                                                # 最大允许垂直速度，超过将触发红色警报
+    min_vs=-2500.0,                                               # 最小允许垂直速度，低于将触发红色警报
+                                                                  ###### 保护值，琥珀色警告
+    p_max_airspeed=300.0,                                         # 空速接近最大允许值，触发琥珀色警告
+    p_min_airspeed=60.0,                                          # 空速接近最小允许值，触发琥珀色警告
+    p_max_alt=400.0,                                              # 高度接近最大允许值，触发琥珀色警告
+    p_min_alt=90.0,                                               # 高度接近最小允许值，触发琥珀色警告
+    p_max_vs=1500.0,                                              # 垂直速度接近最大允许值，触发琥珀色警告
+    p_min_vs=-1500.0,                                             # 垂直速度接近最小允许值，触发琥珀色警告
+    sf_airspeed=140.0,                                            # 等号提示速度, 比如用于襟翼速度提示,我们的pdf不需要太多速度,一个应该够了
+                                                                  ###### 字符型文本提示
+    text_northwest="SPD(kts:m/s) ALT(ft:m)\nAP 1+2 NET", # 空速显示顶部文本
+    text_northeast="SPEED - ALT(GS) - HDG(LOC)\nGPS & ADIRS 1013hPa",      # 高度显示顶部文本
+    ais_amber_alarm="",                                           # AIS 中央警告琥珀色文字
+    ais_red_alert="",                                             # AIS 中央警报红色文字
 )
 
 last_params = copy.deepcopy(current_params)
@@ -122,7 +122,7 @@ anime_thrushold = dict( # 动画速度
     setvspeed=0.05,
     setalt=0.1,
     targethdg=0.1,
-    targetpitch=0.1,
+    targetpitch=0.001,
                         # fd
     fdx=0.01,
     fdy=0.01,

@@ -60,9 +60,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.loc = 0
         self.gs = 0
 
-        self.target_on = True # TODO
-        self.targethdg = 0    # TODO
-        self.targetpitch = 0  # TODO
+        self.target_on = True
+        self.targethdg = 0
+        self.targetpitch = 0
 
         self.ground_alt = 0
         self.ground_alt_green = 100
@@ -204,6 +204,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.draw_trk()            # trk小鸟
         self.draw_text_above()     # 左右上角的文本
         self.draw_AIS_alarm_text() # AIS中央警报文字
+        self.draw_target()         # 目标位置
         self.painter.end()
 
     # 绘制AIS圆角矩形外部遮罩
@@ -1417,7 +1418,6 @@ class QPrimaryFlightDisplay(WidgetClass):
                 diff_hdg_deg += 360
             while diff_hdg_deg > 180:
                 diff_hdg_deg -= 360
-            diff_hdg_rad = radians(diff_hdg_deg)
             diff_pitch_rad = self.pitch - self.trkpitch
             diff_pitch_deg = degrees(diff_pitch_rad)
 
@@ -1458,7 +1458,63 @@ class QPrimaryFlightDisplay(WidgetClass):
                 painter.setPen(self.amber)
                 painter.setFont(self.font26)
                 painter.drawText(QRectF(w / 2 - 150 * s, h / 2 - 55 * s, 300 * s, 50 * s), Qt.AlignVCenter | Qt.AlignCenter, "TRK OUT AIS")
-                pass
+            painter.restore()
+
+    def draw_target(self):
+        if self.target_on:
+            painter = self.painter
+            w = self.geometry().width()
+            h = self.geometry().height()
+            s = self.scale
+            xc = w / 2
+            yc = h / 2
+
+            # 航向差
+            diff_hdg_deg = self.targethdg - self.heading
+            while diff_hdg_deg <= -180:
+                diff_hdg_deg += 360
+            while diff_hdg_deg > 180:
+                diff_hdg_deg -= 360
+            diff_pitch_rad = self.pitch - self.targetpitch
+            diff_pitch_deg = degrees(diff_pitch_rad)
+
+            pit_r = 10 * s  # ais方法定义的一度是这么大像素
+            roll_r = w / 60 # ais方法定义的一度方位是这么多像素
+            pity = pit_r * diff_pitch_deg
+            hdgx = diff_hdg_deg * roll_r
+
+            theta = -self.roll
+            cos_t = cos(theta)
+            sin_t = sin(theta)
+
+            # 旋转矩阵
+            screen_ang_x = hdgx * cos_t - pity * sin_t + xc
+            screen_ang_y = hdgx * sin_t + pity * cos_t + yc
+
+            # 定义边界框 mask 处的定义
+            box_x1 = w / 16 + 170 * s
+            box_y1 = 150 * s
+            box_x2 = 15 * w / 16 - 170 * s
+            box_y2 = h - 150 * s
+
+            painter.save()
+            painter.setPen(self.pink3)
+            # target相对于head方向在ais内
+            if box_x1 <= screen_ang_x <= box_x2 and box_y1 <= screen_ang_y <= box_y2:
+                painter.translate(screen_ang_x, screen_ang_y)
+                painter.setBrush(Qt.NoBrush)
+                r = 20 * s
+                diamond = QPolygonF([QPointF(0, -r), QPointF(r, 0), QPointF(0, r), QPointF(-r, 0)])
+                painter.drawPolygon(diamond)
+            # 如果target相对于head方向离谱到出了ais区域框了,仅打印上还是下 (方位底下罗盘能看见)
+            else:
+                painter.setFont(self.font26)
+                if screen_ang_y < box_y1:
+                    painter.drawText(QRectF(box_x1, box_y1, 150 * s, 50 * s), Qt.AlignVCenter | Qt.AlignCenter, "TAR UP")
+                elif screen_ang_y > box_y2:
+                    painter.drawText(QRectF(box_x1, box_y2 - 50 * s, 150 * s, 50 * s), Qt.AlignVCenter | Qt.AlignCenter, "TAR DN")
+                else:
+                    pass # 不在上也不在下, 那就角度没问题,只有方位有问题
             painter.restore()
 
     def draw_AIS_alarm_text(self):
