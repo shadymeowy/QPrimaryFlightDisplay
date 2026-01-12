@@ -125,7 +125,7 @@ anime_thrushold = dict( # 动画速度
     fdy=0.01,
                         # trk
     trkhdg=0.1,
-    trkpitch=0.01,
+    trkpitch=0.001,
                         # ls
     loc=0.01,
     gs=0.01,

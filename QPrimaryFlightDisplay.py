@@ -51,9 +51,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.fdx = 0
         self.fdy = 0
 
-        self.trk_on = True # TODO
-        self.trkhdg = 0    # TODO
-        self.trkpitch = 0  # TODO
+        self.trk_on = True
+        self.trkhdg = 0
+        self.trkpitch = 0
 
         self.ls_on = True
         self.loc = 0
@@ -148,6 +148,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.err3.setCapStyle(Qt.RoundCap)
         self.pst = QColor("#47c852") # 绿色
         self.green = self.pst        # 绿色
+        self.green3 = QPen(self.green, 3 * s)
 
         # 设置特殊颜色
         self.sky = QColor("#00a3bc")
@@ -197,6 +198,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.draw_altimeter()      # 高度计
         self.draw_status()         # 左右下角状态信息
         self.draw_ils()            # ILS
+        self.draw_trk()            # trk小鸟
         self.draw_text_above()     # 左右上角的文本
         self.painter.end()
 
@@ -1394,3 +1396,44 @@ class QPrimaryFlightDisplay(WidgetClass):
                 gs(self.gs)
 
             painter.restore()
+
+    def draw_trk(self):
+        painter = self.painter
+        w = self.geometry().width()
+        h = self.geometry().height()
+        s = self.scale
+
+        # 航向差
+        diff_hdg = self.trkhdg - self.heading
+        while diff_hdg <= -180:
+            diff_hdg += 360
+        while diff_hdg > 180:
+            diff_hdg -= 360
+
+        diff_pitch_rad = self.pitch - self.trkpitch # 俯仰差
+
+        # 像素
+        px_per_deg_w = w / 60.0
+        x_pos = diff_hdg * px_per_deg_w
+
+        # 垂直   (10 * s) * (180 / pi)
+        px_per_rad_h = (10 * s) * 180 / pi
+        y_pos = diff_pitch_rad * px_per_rad_h
+
+        painter.save()
+        painter.translate(w / 2, h / 2)
+        painter.rotate(degrees(-self.roll))
+        painter.translate(x_pos, y_pos)
+        painter.setPen(self.green3)
+        painter.setBrush(Qt.NoBrush) # 空心圆
+
+        # 空客风格航迹小鸟
+        r = 10 * s                                                  # 圆圈半径
+        wing_len = 20 * s                                           # 圆边伸出
+        tail_len = 15 * s                                           # 圆顶伸出的
+        painter.drawEllipse(QPointF(0, 0), r, r)                    # 中间圆圈
+        painter.drawLine(QPointF(-r, 0), QPointF(-r - wing_len, 0)) # 左翼 (Left Wing) - 从圆左边向外
+        painter.drawLine(QPointF(r, 0), QPointF(r + wing_len, 0))   # 右翼 (Right Wing) - 从圆右边向外
+        painter.drawLine(QPointF(0, -r), QPointF(0, -r - tail_len)) # 垂直尾翼 (Vertical Tail) - 从圆顶向上
+
+        painter.restore()
