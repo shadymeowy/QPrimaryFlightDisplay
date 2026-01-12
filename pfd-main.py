@@ -41,17 +41,21 @@ app = QApplication(sys.argv)
 pfd = QPrimaryFlightDisplay(zoom=zoom)
 
 # 全局参数初始化，同时也是可用指令列表 (任何一个键的名称不能包含连续的两个下划线"__"否则无法被指令选中!)
-current_params = TypedPrefixDict(                            # 点零不能省略,否则Python无法判断类型
+current_params = TypedPrefixDict(                            # !!!!!!点零不能省略,否则Python无法判断类型!!!!!!
                                                              ###### AIS
     roll=0.0,                                                # 姿态滚转
     pitch=0.0,                                               # 姿态俯仰
     heading=0.0,                                             # 姿态朝向
     skipskid=0.0,                                            # 姿态侧滑
-    airspeed=10.0,                                           # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
-    alt=0.0,                                                 # 海压高度
+    airspeed=62.0,                                           # 空速, 此处仅传入一次空速和高度，第二值由当前程序内计算
+    alt=50.0,                                                 # 海压高度
     vspeed=0.0,                                              # 垂直升降率
     trunrate=0.0,                                            # 转弯速度
     airspeedtrend=0.0,                                       # 速度趋势
+    ground_alt=0.0,                                          # 无线电高度
+    ground_alt_green=100,                                    # 无线电高度绿色高度, 从两倍的绿色高度开始显示地面无线电高度
+    ground_alt_amber=50,                                     # 无线电高度琥珀色高度
+    ground_alt_red=20,                                       # 无线电高度红色高度
                                                              ###### 飞行报警信息任意文本
     redalert="",                                             # 红色警报信息
     amberalarm="",                                           # 琥珀色警报信息
@@ -72,7 +76,6 @@ current_params = TypedPrefixDict(                            # 点零不能省�
     trk_on=1,                                                # 是否开启航迹（TRK）显示
     trkhdg=0.0,                                              # 航迹航向
     trkpitch=0.0,                                            # 航迹俯仰
-    trkroll=0.0,                                             # 航迹滚转
                                                              ###### 着陆系统ILS
     ls_on=1,                                                 # 是否开启着陆系统（LS）显示
     loc=0.0,                                                 # 航向道（LOC）偏移
@@ -91,6 +94,7 @@ current_params = TypedPrefixDict(                            # 点零不能省�
     p_min_alt=90.0,                                          # 高度接近最小允许值，触发琥珀色警告
     p_max_vs=1500.0,                                         # 垂直速度接近最大允许值，触发琥珀色警告
     p_min_vs=-1500.0,                                        # 垂直速度接近最小允许值，触发琥珀色警告
+    sf_airspeed=140.0,                                       # 等号提示速度, 比如用于襟翼速度提示,我们的pdf不需要太多速度,一个应该够了
                                                              ###### 字符型文本提示
     text_northwest="SPD(kts:m/s) ALT(ft:m)\nADIRS & GPS",    # 空速显示顶部文本
     text_northeast="SPEED - ALT(GS) - HDG(LOC)\nAP 1+2 NET", # 高度显示顶部文本
@@ -108,6 +112,7 @@ anime_thrushold = dict( # 动画速度
     vspeed=0.05,
     trunrate=0.1,
     airspeedtrend=0.1,
+    sf_airspeed=0.1,
                         # 指示
     sethdg=0.1,
     setairspeed=0.1,
@@ -121,7 +126,6 @@ anime_thrushold = dict( # 动画速度
                         # trk
     trkhdg=0.1,
     trkpitch=0.01,
-    trkroll=0.01,
                         # ls
     loc=0.01,
     gs=0.01,
@@ -130,6 +134,7 @@ anime_thrushold = dict( # 动画速度
     min_airspeed=0.1,
     max_alt=0.1,
     min_alt=0.1,
+    ground_alt=0.1,
                         ###### 保护值，琥珀色警告
     p_max_airspeed=0.1,
     p_min_airspeed=0.1,
@@ -237,7 +242,6 @@ def sync_and_refresh():
 
     # Track (TRK) 姿态
     pfd.trkpitch = smooth_update("trkpitch")
-    pfd.trkroll = smooth_update("trkroll")
 
     # Landing System (LS)
     pfd.loc = smooth_update("loc")
@@ -269,10 +273,16 @@ def sync_and_refresh():
     pfd.p_min_alt = smooth_update("p_min_alt")
     pfd.p_max_vs = smooth_update("p_max_vs")
     pfd.p_min_vs = smooth_update("p_min_vs")
+    pfd.ground_alt = smooth_update("ground_alt")
+    pfd.sf_airspeed = smooth_update("sf_airspeed")
 
     # --- 6. 文本信息  ---
     pfd.text_northwest = current_params["text_northwest"]
     pfd.text_northeast = current_params["text_northeast"]
+
+    pfd.ground_alt_green = current_params["ground_alt_green"]
+    pfd.ground_alt_amber = current_params["ground_alt_amber"]
+    pfd.ground_alt_red = current_params["ground_alt_red"]
 
     pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
 

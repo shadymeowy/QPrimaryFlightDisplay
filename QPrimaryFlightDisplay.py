@@ -54,7 +54,6 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.trk_on = True # TODO
         self.trkhdg = 0    # TODO
         self.trkpitch = 0  # TODO
-        self.trkroll = 0   # TODO
 
         self.ls_on = True # TODO
         self.loc = 0      # TODO
@@ -63,6 +62,11 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.target_on = True # TODO
         self.targethdg = 0    # TODO
         self.targetpitch = 0  # TODO
+
+        self.ground_alt = 0
+        self.ground_alt_green = 100
+        self.ground_alt_amber = 50
+        self.ground_alt_red = 20
 
         # 安全值(警报值, 红色)
         self.max_airspeed = 320
@@ -79,6 +83,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.p_min_alt = 90
         self.p_max_vs = 1500
         self.p_min_vs = -1500
+
+        self.sf_airspeed = 140
 
         self.text_northwest = "NWTEXT"
         self.text_northeast = "NETEXT"
@@ -161,6 +167,9 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.font16 = QFont("Arial", 16 * z)
         self.font18 = QFont("Arial", 18 * z)
         self.font20 = QFont('Arial', 20 * z)
+        self.font22 = QFont('Arial', 22 * z)
+        self.font24 = QFont('Arial', 24 * z)
+        self.font26 = QFont('Arial', 26 * z)
 
     def paintEvent(self, e):
         dpi = min(self.logicalDpiX(), self.logicalDpiY())      # 获取当前设备的DPI，取X和Y方向的较小值
@@ -474,16 +483,31 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.setBrush(self.bsbr)
         painter.setBrush(self.black)
 
+        # 无线电高度
+        if self.ground_alt <= self.ground_alt_green * 2:
+            if self.ground_alt > self.ground_alt_amber:
+                painter.setPen(self.green)
+            elif self.ground_alt > self.ground_alt_red:
+                painter.setPen(self.amber)
+            else:
+                painter.setPen(self.red)
+            painter.setFont(self.font26)
+            ground_alt_x = 0.7 * w / 2
+            ground_alt_y = 1.1 * h / 2
+            painter.drawText(QRectF(ground_alt_x, ground_alt_y, 300 * s, 50 * s), Qt.AlignVCenter | Qt.AlignLeft, f"{self.ground_alt:5.0f}")
+        painter.setPen(self.fg3)
+        painter.setFont(self.font14)
+
         # 琥珀色高度
         pymax = yc - (self.p_max_alt - v) * r
         if pymax > y1:
             if pymax > y2: pymax = y2
-            self.draw_pfd_stripes(painter, x1 - 7 * s, x1, pymax, y1, 2 * r, 0.6, True, self.amber, self.amber)
+            self.draw_pfd_stripes(painter, x1 - 7 * s, x1, pymax, y1, 2 * r, 0.5, True, self.amber, self.amber)
 
         pymin = yc - (self.p_min_alt - v) * r
         if pymin < y2:
             if pymin < y1: pymin = y1
-            self.draw_pfd_stripes(painter, x1 - 7 * s, x1, pymin, y2, 2 * r, 0.6, True, self.amber, self.amber)
+            self.draw_pfd_stripes(painter, x1 - 7 * s, x1, pymin, y2, 2 * r, 0.5, True, self.amber, self.amber)
 
         # 红色高度
         ymax = yc - (self.max_alt - v) * r
@@ -595,20 +619,27 @@ class QPrimaryFlightDisplay(WidgetClass):
                 painter.drawText(QRectF(x1, yc + pos - 20 * s, x2 - 33 * s - x1, 40 * s), Qt.AlignVCenter | Qt.AlignRight, str(i * inc))
             else:            # 短刻度线
                 painter.drawLine(QLineF(x2, yc + pos, x2 - 15 * s, yc + pos))
+
+        # 速度提示双等号绿色线
+        sfv = -(self.sf_airspeed - v) * r + yc
+        if sfv > y1 and sfv < y2:
+            painter.setPen(self.green)
+            painter.drawLine(QLineF(x2, sfv + 6 * s, x2 - 24 * s, sfv + 6 * s))
+            painter.drawLine(QLineF(x2, sfv - 6 * s, x2 - 24 * s, sfv - 6 * s))
+
         painter.restore()
-        painter.setBrush(self.bsbr)
         painter.setBrush(self.black)
 
         # 琥珀色速度
         pymax = yc - (self.p_max_airspeed - v) * r
         if pymax > y1:
             if pymax > y2: pymax = y2
-            self.draw_pfd_stripes(painter, x2 + 7 * s, x2, pymax, y1, 2 * r, 0.6, False, self.amber, self.amber)
+            self.draw_pfd_stripes(painter, x2 , x2+ 7 * s, pymax, y1, 2 * r, 0.5, False, self.amber, self.amber)
 
         pymin = yc - (self.p_min_airspeed - v) * r
         if pymin < y2:
             if pymin < y1: pymin = y1
-            self.draw_pfd_stripes(painter, x2 + 7 * s, x2, pymin, y2, 2 * r, 0.6, False, self.amber, self.amber)
+            self.draw_pfd_stripes(painter, x2 , x2+ 7 * s, pymin, y2, 2 * r, 0.5, False, self.amber, self.amber)
 
         # 红色速度
         ymax = yc - (self.max_airspeed - v) * r
@@ -1247,3 +1278,22 @@ class QPrimaryFlightDisplay(WidgetClass):
         text_area_w = w - (2 * pad_x)
         painter.drawText(pad_x, pad_y, text_area_w, h, Qt.AlignLeft | Qt.AlignTop, self.text_northwest)
         painter.drawText(pad_x, pad_y, text_area_w, h, Qt.AlignRight | Qt.AlignTop, self.text_northeast)
+
+    def draw_ils(self):
+        s = self.scale         # dpi放缩系数
+        painter = self.painter # 画笔
+        w = self.geometry().width()
+        h = self.geometry().height()
+        xc = w / 2
+        yc = h / 2
+
+        # 边界限制
+        x1 = w / 16 + 180 * s
+        y1 = 160 * s
+        x2 = 15 * w / 16 - 180 * s
+        y2 = h - 160 * s
+        loc_high = 30 * s # 基准在下侧
+        gs_width = 30 * s # 基准在右侧
+
+        loc = self.loc
+        gs = self.gs
