@@ -124,32 +124,11 @@ class QPrimaryFlightDisplay(WidgetClass):
         self.fg3 = QPen(self.fg, 3 * s)
         self.fg3.setCapStyle(Qt.RoundCap)
 
-        # 设置高亮色（Highlight）及其画笔
-        self.hg = QColor("#ffe000")
-        self.hg2 = QPen(self.hg, 2 * s)
-        self.hg2.setJoinStyle(Qt.RoundJoin)
-        self.hg2.setCapStyle(Qt.RoundCap)
-        self.hg4 = QPen(self.hg, 4 * s)
-        self.hg4.setJoinStyle(Qt.RoundJoin)
-        self.hg4.setCapStyle(Qt.RoundCap)
-        self.hg8 = QPen(self.hg, 8 * s)
-        self.hg8.setJoinStyle(Qt.RoundJoin)
-        self.hg8.setCapStyle(Qt.RoundCap)
-
         # 设置基础色（Base）和警告、错误、提示颜色
-        self.bsbr = QColor("#1e1e1e")
-        self.wrn = QColor("#f67400") # 琥珀色
-        self.amber = self.wrn        # 琥珀色
-        self.wrn3 = QPen(self.wrn, 3 * s)
-        self.wrn3.setJoinStyle(Qt.RoundJoin)
-        self.wrn3.setCapStyle(Qt.RoundCap)
-        self.err = QColor("#aa1100") # 红色
-        self.red = self.err          # 红色
-        self.err3 = QPen(self.err, 3 * s)
-        self.err3.setJoinStyle(Qt.RoundJoin)
-        self.err3.setCapStyle(Qt.RoundCap)
-        self.pst = QColor("#47c852") # 绿色
-        self.green = self.pst        # 绿色
+        self.bsbr = QColor("#1e1e1e")  # 黑
+        self.amber = QColor("#f67400") # 琥珀色
+        self.red = QColor("#aa1100")   # 红色
+        self.green = QColor("#47c852") # 绿色
         self.green3 = QPen(self.green, 3 * s)
 
         # 设置特殊颜色
