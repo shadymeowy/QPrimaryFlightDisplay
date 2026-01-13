@@ -360,7 +360,7 @@ class QPrimaryFlightDisplay(WidgetClass):
             pen.setCapStyle(Qt.RoundCap)
             painter.setPen(pen)
             painter.setRenderHint(QPainter.Antialiasing)
-            painter.drawLine(QPointF(x1, tip_y), QPointF(x2, yc))
+            painter.drawLine(QPointF(x1, tip_y), QPointF(w, yc)) # 搞到屏幕边缘
             painter.restore()
 
         # 指针和文本
@@ -381,26 +381,27 @@ class QPrimaryFlightDisplay(WidgetClass):
             vsline(color)
 
         # 文本
-        box_x_left = x2 - 40 * s
-        box_x_right = x2 - 5 * s
-        box_y_top = tip_y - 15 * s
-        box_y_bottom = tip_y + 15 * s
-        box_w = box_x_right - box_x_left
-        box_h = box_y_bottom - box_y_top
-        painter.save()
-        painter.setBrush(self.black)            # 背景刷
-        painter.setPen(self.yellow3)            # 边框色
-        painter.drawPolygon([
-            QPointF(box_x_right, box_y_bottom),
-            QPointF(box_x_right, box_y_top),
-            QPointF(box_x_left, box_y_top),
-            QPointF(box_x_left, box_y_bottom),
-        ])
-        painter.setFont(self.font14)
-        painter.setPen(self.fg)
-        text_rect = QRectF(box_x_left, box_y_top, box_w, box_h)
-        painter.drawText(text_rect, Qt.AlignCenter, f"{abs(v)/100:.0f}")
-        painter.restore()
+        if abs(v) > 100:                            # 太小了就不给字了
+            box_x_left = x2 - 40 * s
+            box_x_right = x2 - 5 * s
+            box_y_top = tip_y - 15 * s
+            box_y_bottom = tip_y + 15 * s
+            box_w = box_x_right - box_x_left
+            box_h = box_y_bottom - box_y_top
+            painter.save()
+            painter.setBrush(self.black)            # 背景刷
+            painter.setPen(self.yellow3)            # 边框色
+            painter.drawPolygon([
+                QPointF(box_x_right, box_y_bottom),
+                QPointF(box_x_right, box_y_top),
+                QPointF(box_x_left, box_y_top),
+                QPointF(box_x_left, box_y_bottom),
+            ])
+            painter.setFont(self.font14)
+            painter.setPen(self.fg)
+            text_rect = QRectF(box_x_left, box_y_top, box_w, box_h)
+            painter.drawText(text_rect, Qt.AlignCenter, f"{abs(v)/100:.0f}")
+            painter.restore()
 
     # 速度高度的保护带风格: 条纹
     def draw_pfd_stripes(self, painter, xl, xr, y_start, y_end, r, ratio, islineleft, color, bsbr):
