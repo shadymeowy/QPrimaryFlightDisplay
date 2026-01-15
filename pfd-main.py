@@ -18,19 +18,24 @@ import socket
 import struct
 import json
 
-helptext = """帮助文档:
-           颜色定义：（一些为兼容空客风格是例外）
-                \033[91m红色\033[0m是严重警报
-                \033[33m琥珀色\033[0m是一般警报警报
-                \033[92m绿色\033[0m指示或限制，或航迹方向
-                \033[93m黄色\033[0m指针光标
-                \033[94m蓝色\033[0m是设定游标
-                \033[95m粉色\033[0m是目标
+helptext = """帮助文档 help doc:
+           颜色定义 color style：（一些为兼容空客风格是例外）
+                \033[91m红色 red\033[0m 主警告 Master Warning
+                \033[33m琥珀色 amber\033[0m 主警戒 Master Caution
+                \033[92m绿色 green\033[0m 指示或限制，或航迹方向 Indication or Limitation, or Track Direction
+                \033[93m黄色 yellow\033[0m 指针光标，包括飞机符号 Pointer Cursor （include Aircraft Symbol）
+                \033[94m蓝色 blue\033[0m 设定游标 Set Cursor
+                \033[95m粉色 pink\033[0m 目标 target
 
            指令：参考下面的可用指令列表
                  对于布尔输入0和1就行
                  对于字符型输入两次下划线"__"相当于" "空格, 
                  输入"\\n"相当于输入回车换行
+                 
+           Instruction: Refer to the list of available instructions below
+                 For Boolean input 0 and 1
+                 For character input, two underscores "__" are equivalent to a space " ",
+                 Input "\\n" is equivalent to pressing Enter to line break
 """
 
 # 一次性设定
@@ -43,7 +48,7 @@ pfd_udp_ID = 'pfd_1'
 # UDP测试发送样例：
 # {"dest": ["pfd_1", "test"], "ais": {"roll": 10, "pitch": -10, "heading": 10}, "speed": {"airspeed": 130}}
 
-log.info("计时器：环境载入完成，开始初始化。")
+log.info("Timer: Environment loading completed, starting initialization.")
 timestart = time.time()
 
 # 主程序逻辑
@@ -156,7 +161,7 @@ anime_thrushold = dict( # 动画速度
     p_min_vs=0.05,
 )
 
-log.info(f"全局初始化完成，耗时  {time.time() - timestart} 秒。")
+log.info(f"Timer: Global initialization completed, took {time.time() - timestart} seconds.")
 
 # 记录上一帧的时间，用于计算 dt
 last_update_time = time.time()
@@ -300,7 +305,7 @@ timer = QTimer()
 timer.timeout.connect(sync_and_refresh)
 timer.start(1000 / FPS) # 1000ms/FPS
 
-log.info(f"计时器：pfd 启动，耗时  {time.time() - timestart} 秒。")
+log.info(f"Timer: pfd started, took {time.time() - timestart} seconds.")
 
 
 # 专门处理输入的子线程
@@ -314,13 +319,13 @@ class ConsoleInputThread(QThread):
 
     def run(self):
         log.info("-" * 50)
-        log.info("交互模式已启动 (事件驱动版)。")
-        log.info("例如输入 'roll 30' 即可立即刷新界面使得滚转达到30度。")
-        log.info("输入 'exit' 退出程序")
+        log.info("Interactive terminal mode has been started.")
+        log.info("For example, entering 'roll 30' will immediately refresh the interface to achieve a 30-degree roll.")
+        log.info("Enter 'exit' to quit the program")
         log.info("-" * 50)
         log.info(helptext)
         log.info(current_params.keys())
-        log.info("更详细的参数解说请参考文档")
+        log.info("More information read `readme.md` plz.")
         log.info("-" * 50)
 
         while True:
@@ -339,13 +344,13 @@ class ConsoleInputThread(QThread):
                 self.update_signal.emit(user_input)
 
             except ValueError:
-                log.err("请输入有效数字")
+                log.err("Please enter a valid input")
             except EOFError:
                 break
             except Exception as e:
-                log.err(f"错误: {e}")
+                log.err(f"Error: {e}")
 
-        log.note("Console 线程退出")
+        log.note("Console thread stop")
 
 
 # 处理命令并通过更新全局变量字典，再由Timer触发刷新。这个函数一次执行一个命令
@@ -355,7 +360,9 @@ def handle_command_and_refresh(user_input):
     try:
         parts = user_input.split()
         if len(parts) != 2:
-            log.info(f"参数错误: PFD指令都仅包含一个参数，没有多参数指令。如果希望设定句子，请输入`\\n`作为换行，两个下划线`__`作为空格")
+            log.info(
+                f"Parameter error: All PFD commands contain only one parameter, and there are no multi-parameter commands. If you want to set a sentence, enter `\\n` as a line break and two underscores `__` as a space"
+            )
             return
 
         cmd = parts[0].lower()
@@ -363,9 +370,9 @@ def handle_command_and_refresh(user_input):
         current_params[cmd] = val # TypedPrefixDict 会自动匹配类型并转格式
         log.info(f"Set {cmd} to {val}")
     except KeyError:
-        log.err(f"未知参数命令: {cmd}")
+        log.err(f"Unknown parameter command: {cmd}")
     except Exception as e:
-        log.err(f"刷新时发生错误: {e}")
+        log.err(f"Error occurred during refresh: {e}")
 
 
 # 启动输入子线程
@@ -374,15 +381,15 @@ input_thread.update_signal.connect(handle_command_and_refresh)
 input_thread.exit_signal.connect(app.quit) # 连接到应用程序的退出槽
 input_thread.start()
 
-log.info(f"更新pfd线程启动，耗时  {time.time() - timestart} 秒。")
+log.info(f"Update pfd thread started, took {time.time() - timestart} seconds.")
 
 
 def kill_input_thread():
     if input_thread.isRunning():
-        log.note("正在强制终止输入线程...")
+        log.note("Forcing termination of input thread...")
         input_thread.terminate()
         input_thread.wait()
-        log.note("输入线程已清理。")
+        log.note("Input thread has been cleaned up.")
 
 
 class MulticastMonitorThread(QThread):
@@ -399,7 +406,7 @@ class MulticastMonitorThread(QThread):
     def run(self):
         self.setup_socket()
         buffer_size = 65535
-        log.info(f"开始监听组播: {self.group_ip}:{self.port}")
+        log.info(f"Starting to listen to multicast: {self.group_ip}:{self.port}")
 
         while self.running:
             try:
@@ -412,41 +419,42 @@ class MulticastMonitorThread(QThread):
                 try:
                     text_data = data.decode('utf-8')
                 except UnicodeDecodeError:
-                    log.warn(f"收到非文本数据 来自 {address}")
+                    log.warn(f"Received non-text data from {address}")
                     continue
 
                 try:
+                    text_data = clean_comments_and_whitespace(text_data)
                     json_data = json.loads(text_data)
 
                     if pfd_udp_ID in json_data['dest']:
                         json_data.pop('dest')
 
                         if not isinstance(json_data, dict):
-                            log.warn(f"收到 JSON 但不是字典: {json_data}")
+                            log.warn(f"Received JSON but it is not a dictionary: {json_data}")
                             continue
 
                         self.json_signal.emit(json_data)
 
-                        log.info(f"收到 JSON 来自 {address}")
+                        log.info(f"Received JSON from {address}")
 
                         self.process_leaves(json_data)
                     else:
-                        log.info(f"数据目的 dest = {json_data['dest']} 并非给pfd发送")
+                        log.info(f"Data destination dest = {json_data['dest']} is not intended for pfd")
                         continue
 
                 except json.JSONDecodeError:
-                    log.warn(f"收到非 JSON 文本: {text_data}")
+                    log.warn(f"Received non-JSON text: {text_data}")
                     pass
 
             except socket.timeout:
                 continue
             except Exception as e:
-                log.err(f"接收错误: {e}")
+                log.err(f"UDP Receiving error: {e}")
                 time.sleep(1)
 
         if self.sock:
             self.sock.close()
-        log.info("线程已停止")
+        log.info("UDP thread stop")
 
     def setup_socket(self):
         try:
@@ -461,7 +469,7 @@ class MulticastMonitorThread(QThread):
 
             self.sock.settimeout(1.0)
         except Exception as e:
-            log.err(f"绑定端口失败: {e}")
+            log.err(f"Failed to bind port: {e}")
             self.sock = None
 
     def stop(self):
@@ -488,15 +496,15 @@ UDP_thread = MulticastMonitorThread(MCAST_GRP, MCAST_PORT)
 UDP_thread.data_signal.connect(handle_command_and_refresh)
 UDP_thread.start()
 
-log.info(f"UDP 线程启动，耗时  {time.time() - timestart} 秒。")
+log.info(f"UDP thread started, took {time.time() - timestart} seconds.")
 
 
 def kill_UDP_thread():
     if UDP_thread.isRunning():
-        log.note("正在强制终止输入线程...")
+        log.note("Forcing termination of UDP thread...")
         UDP_thread.terminate()
         UDP_thread.wait()
-        log.note("输入线程已清理。")
+        log.note("UDP thread has been cleaned up.")
 
 
 # 将 pfd 的关闭信号连接到这个强杀函数

@@ -1,5 +1,6 @@
 from typing import Any, List, Tuple, Optional, Callable, Dict, Union
 import copy
+import re
 
 
 class PrefixDict(dict):
@@ -17,7 +18,7 @@ class PrefixDict(dict):
 
         # 2. 类型检查（只处理字符串进行模糊匹配）
         if not isinstance(key, str):
-            raise KeyError(f"键 '{key}' 未找到且不是一个字符串")
+            raise KeyError(f"Key '{key}' not found and is not a string")
 
         # 3. 寻找模糊匹配的候选键
         candidates = []
@@ -31,10 +32,10 @@ class PrefixDict(dict):
 
         # 4. 结果判定
         if not candidates:
-            raise KeyError(f"键 '{key}' 未找到（严格模式：不允许新键）")
+            raise KeyError(f"Key '{key}' not found (strict mode: new keys are not allowed)")
 
         if len(candidates) > 1:
-            raise KeyError(f"模糊的键: '{key}' 匹配 {candidates} 出现多个, 无法知道需要选择哪一个.")
+            raise KeyError(f"ambiguous key: '{key}' matches {candidates} with multiple matches, cannot determine which one to choose.")
 
         return candidates[0]
 
@@ -66,6 +67,7 @@ class PrefixDict(dict):
 
 
 class TypedPrefixDict(PrefixDict):
+    '''带有格式的字典, 保证一次初始化后格式不带变的, 赋值时会自动尝试转格式, 失败了直接报错'''
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -78,7 +80,7 @@ class TypedPrefixDict(PrefixDict):
             try:
                 value = target_type(value)
             except (ValueError, TypeError) as e:
-                raise TypeError(f"无法将 '{key}' 的值转换为 {target_type.__name__}") from e
+                raise TypeError(f"Cannot convert value of '{key}' to {target_type.__name__}") from e
         super().__setitem__(real_key, value)
 
 
@@ -188,7 +190,7 @@ def command_str(func_prefixdict: dict, cmd: str):
     try:
         parts = cmd.split()
     except ValueError as e:
-        log.err(f"指令解析失败: {e}")
+        log.err(f"Command parsing failed: {e}")
         return
 
     cmd_name = parts[0]
@@ -196,15 +198,49 @@ def command_str(func_prefixdict: dict, cmd: str):
 
     func = func_prefixdict[cmd_name]
     if not func:
-        log.err(f"未找到指令: {cmd_name}")
+        log.err(f"Command not found: {cmd_name}")
         return
 
     try:
         func(*cmd_args)
     except TypeError as e:
-        log.err(f"指令 '{cmd_name}' 参数错误: {e}")
+        log.err(f"Command '{cmd_name}' parameter error: {e}")
     except Exception as e:
-        log.err(f"指令 '{cmd_name}' 执行期间崩溃: {e}")
+        log.err(f"Command '{cmd_name}' crashed during execution: {e}")
+
+
+def clean_comments_and_whitespace(input_str: str) -> str:
+    """
+    移除字符串中的多行注释(/* */)、单行注释(最后一个//到换行)，并清理多余空白字符
+    
+    处理规则：
+    1. 删除所有多行注释 /* ... */（包括跨行的）
+    2. 删除每行最后一个//到换行符之间的所有内容（含//和换行）
+    3. 清理每行首尾的空格、制表符
+    4. 删除多余的空行（仅保留有效内容的换行）
+    
+    参数:
+        input_str: 包含注释和多余空白的原始字符串
+        
+    返回:
+        清理后的干净字符串
+    """
+    str_without_multi_comments = re.sub(r"/\*[\s\S]*?\*/", "", input_str)
+
+    lines = str_without_multi_comments.splitlines() # 按行分割，不保留换行符
+    processed_lines = []
+
+    for line in lines:
+        last_comment_pos = line.rfind("//")
+        if last_comment_pos != -1:
+            clean_line = line[:last_comment_pos]
+        else:
+            clean_line = line
+
+        clean_line_stripped = clean_line.strip()
+        if clean_line_stripped:
+            processed_lines.append(clean_line_stripped)
+    return "\n".join(processed_lines)
 
 
 if __name__ == "__main__":
@@ -231,3 +267,22 @@ if __name__ == "__main__":
     x["b"] = "16"
     x["a"] = "2"
     print(x)
+
+    # 测试输入
+    test_input = """
+{
+  "name": "张三",  // 用户名  // 第二个单行注释  
+  "age": 20       /* 多行
+  注释跨行了 */   // 行尾注释
+  "gender": "男"  \t  /* 单行多行注释 */  
+}
+// 整行注释
+\t"hobby": "编程字符串内的不会被删"  // 注释在最后  
+"""
+
+    result = clean_comments_and_whitespace(test_input)
+    print("处理前：")
+    print(test_input)
+    print("-" * 60)
+    print("处理后：")
+    print(result)
