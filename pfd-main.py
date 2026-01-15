@@ -14,6 +14,9 @@ from QPrimaryFlightDisplay import QPrimaryFlightDisplay
 import time
 import math
 import copy
+import socket
+import struct
+import json
 
 helptext = """帮助文档:
            颜色定义：（一些为兼容空客风格是例外）
@@ -31,8 +34,14 @@ helptext = """帮助文档:
 """
 
 # 一次性设定
-zoom = 0.5    # 类似于Windows的缩放倍率系数
+zoom = 1      # 类似于Windows的缩放倍率系数
 FPS = 60
+MCAST_GRP = '224.1.1.1'
+MCAST_PORT = 13161
+pfd_udp_ID = 'pfd_1'
+
+# UDP测试发送样例：
+# {"dest": ["pfd_1", "test"], "ais": {"roll": 10, "pitch": -10, "heading": 10}, "speed": {"airspeed": 130}}
 
 log.info("计时器：环境载入完成，开始初始化。")
 timestart = time.time()
@@ -376,8 +385,123 @@ def kill_input_thread():
         log.note("输入线程已清理。")
 
 
+class MulticastMonitorThread(QThread):
+    json_signal = Signal(dict)
+    data_signal = Signal(str)
+
+    def __init__(self, group_ip, port, parent=None):
+        super().__init__(parent)
+        self.group_ip = group_ip
+        self.port = port
+        self.running = True
+        self.sock = None
+
+    def run(self):
+        self.setup_socket()
+        buffer_size = 65535
+        log.info(f"开始监听组播: {self.group_ip}:{self.port}")
+
+        while self.running:
+            try:
+                if self.sock is None:
+                    time.sleep(1)
+                    continue
+
+                data, address = self.sock.recvfrom(buffer_size) # 阻塞接收
+
+                try:
+                    text_data = data.decode('utf-8')
+                except UnicodeDecodeError:
+                    log.warn(f"收到非文本数据 来自 {address}")
+                    continue
+
+                try:
+                    json_data = json.loads(text_data)
+
+                    if pfd_udp_ID in json_data['dest']:
+                        json_data.pop('dest')
+
+                        if not isinstance(json_data, dict):
+                            log.warn(f"收到 JSON 但不是字典: {json_data}")
+                            continue
+
+                        self.json_signal.emit(json_data)
+
+                        log.info(f"收到 JSON 来自 {address}")
+
+                        self.process_leaves(json_data)
+                    else:
+                        log.info(f"数据目的 dest = {json_data['dest']} 并非给pfd发送")
+                        continue
+
+                except json.JSONDecodeError:
+                    log.warn(f"收到非 JSON 文本: {text_data}")
+                    pass
+
+            except socket.timeout:
+                continue
+            except Exception as e:
+                log.err(f"接收错误: {e}")
+                time.sleep(1)
+
+        if self.sock:
+            self.sock.close()
+        log.info("线程已停止")
+
+    def setup_socket(self):
+        try:
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.sock.bind(('', self.port))
+
+            # 加入组播组
+            group = socket.inet_aton(self.group_ip)
+            mreq = struct.pack('4sl', group, socket.INADDR_ANY)
+            self.sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
+
+            self.sock.settimeout(1.0)
+        except Exception as e:
+            log.err(f"绑定端口失败: {e}")
+            self.sock = None
+
+    def stop(self):
+        self.running = False
+        self.wait()
+
+    def process_leaves(self, data):
+        """
+        递归遍历字典。
+        按照需求：如果 value 是字典，则继续递归；
+        如果 value 不是字典（包括列表、字符串、数字等），则视为叶子节点并发射信号。
+        因为pfd的所有指令都是单参数并且没层级嵌套，因此直接这么干方便点
+        """
+
+        for key, value in data.items():
+            if isinstance(value, dict):
+                self.process_leaves(value)
+            else:
+                self.data_signal.emit(f"{key} {value}") # pfd指令格式
+
+
+# 启动UDP子线程
+UDP_thread = MulticastMonitorThread(MCAST_GRP, MCAST_PORT)
+UDP_thread.data_signal.connect(handle_command_and_refresh)
+UDP_thread.start()
+
+log.info(f"UDP 线程启动，耗时  {time.time() - timestart} 秒。")
+
+
+def kill_UDP_thread():
+    if UDP_thread.isRunning():
+        log.note("正在强制终止输入线程...")
+        UDP_thread.terminate()
+        UDP_thread.wait()
+        log.note("输入线程已清理。")
+
+
 # 将 pfd 的关闭信号连接到这个强杀函数
 pfd.view_closed.connect(kill_input_thread)
+pfd.view_closed.connect(kill_UDP_thread)
 
 # 启动程序
 sys.exit(app.exec())
