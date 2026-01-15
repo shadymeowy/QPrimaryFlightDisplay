@@ -890,7 +890,7 @@ class QPrimaryFlightDisplay(WidgetClass):
 
     # AIS俯仰刻度线
     def draw_markers(self):
-        p = self.pitch
+        p = radians(self.pitch)
         s = self.scale
 
         p_pixel = p * (10 * s) * 180 / pi # 基础换算：原代码中 r=50 对应 5度，即 10像素/度
@@ -932,7 +932,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter.save()
         w = self.geometry().width()
         h = self.geometry().height()
-        b = -self.roll
+        b = -radians(self.roll)
         s = self.scale
         painter.setPen(self.fg3)
         painter.drawLine(QLineF(w / 2 - p * sin(b) - r * cos(b), h / 2 + p * cos(b) - r * sin(b), w / 2 - p * sin(b) + r * cos(b), h / 2 + p * cos(b) + r * sin(b)))
@@ -953,7 +953,7 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter = self.painter
         w = self.geometry().width()
         h = self.geometry().height()
-        b = -self.roll
+        b = -radians(self.roll)
         s = self.scale
         x = min(w / 2 - 50 * s, h / 2 - 50 * s)
         painter.setPen(self.fg3)
@@ -1147,10 +1147,10 @@ class QPrimaryFlightDisplay(WidgetClass):
         fov_width_deg = 60.0
         px_per_deg = w / fov_width_deg
         s = self.scale
-        pitch_pixel_offset = self.pitch * ((50 / 5) * s) * 180 / pi
+        pitch_pixel_offset = self.pitch * 10 * s
         painter.save()
         painter.translate(w / 2, h / 2)
-        painter.rotate(degrees(-self.roll))
+        painter.rotate(-self.roll)
         painter.translate(0, pitch_pixel_offset)
         painter.setPen(self.fg)
         painter.setFont(self.font14)
@@ -1181,8 +1181,8 @@ class QPrimaryFlightDisplay(WidgetClass):
         painter = self.painter
         w = self.geometry().width()
         h = self.geometry().height()
-        pit = self.pitch
-        rol = -self.roll
+        pit = radians(self.pitch)
+        rol = -radians(self.roll)
         s = self.scale
         inv = not sky
         pit *= ((50 / 5) * s) * 180 / pi
@@ -1397,15 +1397,14 @@ class QPrimaryFlightDisplay(WidgetClass):
                 diff_hdg_deg += 360
             while diff_hdg_deg > 180:
                 diff_hdg_deg -= 360
-            diff_pitch_rad = self.pitch - self.trkpitch
-            diff_pitch_deg = degrees(diff_pitch_rad)
+            diff_pitch_deg = self.pitch - self.trkpitch
 
             pit_r = 10 * s  # ais方法定义的一度是这么大像素
             roll_r = w / 60 # ais方法定义的一度方位是这么多像素
             pity = pit_r * diff_pitch_deg
             hdgx = diff_hdg_deg * roll_r
 
-            theta = -self.roll
+            theta = -radians(self.roll)
             cos_t = cos(theta)
             sin_t = sin(theta)
 
@@ -1454,15 +1453,14 @@ class QPrimaryFlightDisplay(WidgetClass):
                 diff_hdg_deg += 360
             while diff_hdg_deg > 180:
                 diff_hdg_deg -= 360
-            diff_pitch_rad = self.pitch - self.targetpitch
-            diff_pitch_deg = degrees(diff_pitch_rad)
+            diff_pitch_deg = self.pitch - self.targetpitch
 
             pit_r = 10 * s  # ais方法定义的一度是这么大像素
             roll_r = w / 60 # ais方法定义的一度方位是这么多像素
             pity = pit_r * diff_pitch_deg
             hdgx = diff_hdg_deg * roll_r
 
-            theta = -self.roll
+            theta = -radians(self.roll)
             cos_t = cos(theta)
             sin_t = sin(theta)
 

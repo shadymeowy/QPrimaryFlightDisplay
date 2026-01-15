@@ -1,7 +1,7 @@
 # coding = utf-8
 # Arch   = manyArch
 #
-# @File name:       example-dronekit-event-driven.py
+# @File name:       pfd-main.py
 # @brief:           由CMD输入触发刷新的PFD主程序
 # @Author:
 # @History:         2026-01-08		Modified to Event-Driven
@@ -30,10 +30,11 @@ helptext = """帮助文档:
                  输入"\\n"相当于输入回车换行
 """
 
-zoom = 0.5
+# 一次性设定
+zoom = 0.5    # 类似于Windows的缩放倍率系数
 FPS = 60
 
-log.info("环境载入完成，开始初始化。")
+log.info("计时器：环境载入完成，开始初始化。")
 timestart = time.time()
 
 # 主程序逻辑
@@ -44,7 +45,7 @@ pfd = QPrimaryFlightDisplay(zoom=zoom)
 current_params = TypedPrefixDict(                                     # !!!!!!点零不能省略,否则Python无法判断类型!!!!!!
     ais_mask_on=1,                                                    # AIS遮罩,设为0相当于佳明风格
                                                                       ###### AIS
-    roll=0.0,                                                         # 姿态滚转
+    roll=0.0,                                                         # 姿态滚转 右倾是正
     pitch=0.0,                                                        # 姿态俯仰
     heading=0.0,                                                      # 姿态朝向
     skipskid=0.0,                                                     # 姿态侧滑
@@ -106,8 +107,8 @@ current_params = TypedPrefixDict(                                     # !!!!!!�
 last_params = copy.deepcopy(current_params)
 
 anime_thrushold = dict( # 动画速度
-    roll=0.001,
-    pitch=0.001,
+    roll=0.1,
+    pitch=0.1,
     heading=0.1,
     skipskid=0.001,
     airspeed=0.1,
@@ -121,13 +122,13 @@ anime_thrushold = dict( # 动画速度
     setairspeed=0.1,
     setalt=0.1,
     targethdg=0.1,
-    targetpitch=0.001,
+    targetpitch=0.1,
                         # fd
     fdx=0.01,
     fdy=0.01,
                         # trk
     trkhdg=0.1,
-    trkpitch=0.001,
+    trkpitch=0.1,
                         # ls
     loc=0.01,
     gs=0.01,
@@ -159,20 +160,15 @@ def sync_and_refresh():
     dt = now - last_update_time
     last_update_time = now
 
-    # 2. 定义平滑系数 (Speed Factor)
+    # 定义平滑系数 (Speed Factor)
     # 这个值决定了收敛速度。
     # 4.0 意味着每秒缩小误差约为 e^-4 (约剩 1.8%)，配合 Snap 可以在 1秒内完全收敛。
     # 如果觉得太慢，可以把 4.0 改成 6.0；如果觉得太快，改成 2.0。
     speed = 4.0
 
     # 计算当前帧的插值比例 (Time-based alpha)
-    # 公式：alpha = 1 - e^(-speed * dt)
     alpha = 1.0 - math.exp(-speed * dt)
 
-    # 定义不同参数的收敛阈值 (当误差小于此值时，直接设为目标值)
-    # 不同的单位需要不同的精度，比如 radians 很小，altitude 很大
-
-    # --- 核心平滑逻辑函数 ---
     def smooth_update(key, is_angle=False):
         target = current_params[key]
         current = last_params[key]
@@ -181,31 +177,26 @@ def sync_and_refresh():
         if current == target:
             return current
 
-        # 计算差值
         diff = target - current
 
-        # 特殊处理：角度环绕 (Heading)
-        # 如果差值超过 180度，说明应该走另一边
+        # 特殊处理：角度
         if is_angle:
             if diff > 180: diff -= 360
             if diff < -180: diff += 360
 
-        # 钳位判断 (Snap): 如果差值非常小，直接完成
+        # 如果差值非常小，直接完成
         if abs(diff) < anime_thrushold.get(key, 0.01):
             last_params[key] = target # 强制相等
             return target
 
-        # 执行平滑步进
-        new_val = current + diff * alpha
+        new_val = current + diff * alpha # 执行步进
 
-        # 角度归一化 (保证结果在 0-360 之间)
-        if is_angle:
+        if is_angle: # 角度归一化 (保证结果在 0-360 之间)
             new_val = new_val % 360
 
         last_params[key] = new_val
         return new_val
 
-    # --- 1. 姿态与导航 (平滑更新) ---
     # 基础姿态 (rad)
     pfd.ais_mask_on = current_params['ais_mask_on']
     pfd.roll = smooth_update("roll")
@@ -217,7 +208,6 @@ def sync_and_refresh():
     pfd.sethdg = smooth_update("sethdg", is_angle=True)
     pfd.trkhdg = smooth_update("trkhdg", is_angle=True)
 
-    # --- 2. 飞行数据 (平滑更新 + 单位换算) ---
     # 空速
     airspeed = smooth_update("airspeed")
     pfd.airspeed = airspeed
@@ -238,7 +228,6 @@ def sync_and_refresh():
     pfd.targethdg = smooth_update("targethdg", is_angle=True)
     pfd.targetpitch = smooth_update("targetpitch") # 虽然是角度但是不存在 359-> 1的问题
 
-    # --- 3. 飞行指引与辅助  ---
     # Flight Director (FD) 偏移
     pfd.fdx = smooth_update("fdx")
     pfd.fdy = smooth_update("fdy")
@@ -250,7 +239,7 @@ def sync_and_refresh():
     pfd.loc = smooth_update("loc")
     pfd.gs = smooth_update("gs")
 
-    # --- 4. 状态开关 ---
+    # 状态开关
     pfd.fd_on = current_params["fd_on"]
     pfd.trk_on = current_params["trk_on"]
     pfd.ls_on = current_params["ls_on"]
@@ -260,7 +249,7 @@ def sync_and_refresh():
     pfd.redalert = current_params["redalert"] if current_params["redalert"] not in ["noalarm", "noalert", " "] else ""
     pfd.amberalarm = current_params["amberalarm"] if current_params["amberalarm"] not in ["noalarm", "noalert", " "] else ""
 
-    # --- 5. 警报与保护值 ---
+    # 警报与保护值
     pfd.max_vs = current_params["max_vs"]
     pfd.min_vs = current_params["min_vs"]
     # 红色警报值
@@ -279,7 +268,7 @@ def sync_and_refresh():
     pfd.ground_alt = smooth_update("ground_alt")
     pfd.sf_airspeed = smooth_update("sf_airspeed")
 
-    # --- 6. 文本信息  ---
+    # 文本信息
     pfd.text_northwest = current_params["text_northwest"]
     pfd.text_northeast = current_params["text_northeast"]
 
@@ -291,21 +280,21 @@ def sync_and_refresh():
 
     pfd.blink_obj_on = True if int(now * 2) % 2 == 0 else False # 1s循环闪烁
 
-    # --- 7. 更新绘制 ---
+    # 更新界面
     pfd.update()
 
 
 pfd.show()
 
-# 刷新pfd
+# 刷新pfd， 用于实现苹果一样的丝滑动画
 timer = QTimer()
 timer.timeout.connect(sync_and_refresh)
 timer.start(1000 / FPS) # 1000ms/FPS
 
-log.info(f"pfd 启动，耗时  {time.time() - timestart} 秒。")
+log.info(f"计时器：pfd 启动，耗时  {time.time() - timestart} 秒。")
 
 
-# 1. 定义一个专门处理输入的子线程
+# 专门处理输入的子线程
 class ConsoleInputThread(QThread):
     update_signal = Signal(str)
     exit_signal = Signal()
@@ -350,20 +339,19 @@ class ConsoleInputThread(QThread):
         log.note("Console 线程退出")
 
 
-# 处理命令并立即触发刷新
-# 这个函数运行在主线程中（因为它是 Qt 槽），所以可以安全操作 UI
+# 处理命令并通过更新全局变量字典，再由Timer触发刷新。这个函数一次执行一个命令
 def handle_command_and_refresh(user_input):
     global current_params
 
     try:
         parts = user_input.split()
         if len(parts) != 2:
-            log.info(f"参数错误: 指令应该仅包含一个数字参数")
+            log.info(f"参数错误: PFD指令都仅包含一个参数，没有多参数指令。如果希望设定句子，请输入`\\n`作为换行，两个下划线`__`作为空格")
             return
 
         cmd = parts[0].lower()
         val = parts[1].replace("__", " ").replace("\\n", "\n")
-        current_params[cmd] = val # TypedPrefixDict会自动匹配类型并转格式
+        current_params[cmd] = val # TypedPrefixDict 会自动匹配类型并转格式
         log.info(f"Set {cmd} to {val}")
     except KeyError:
         log.err(f"未知参数命令: {cmd}")
